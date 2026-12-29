@@ -1,0 +1,552 @@
+openapi: 3.0.3
+info:
+  title: Fire TV local remote API (unofficial)
+  version: 0.1.0
+  description: |
+    Local-network HTTP API that the Fire TV phone remote apps use to control a Fire TV.
+
+    **This is not an Amazon-published API.** It was reverse engineered by members of the
+    Home Assistant community, and this document records what they reported in
+    [Rest commands for Fire TV](https://community.home-assistant.io/t/rest-commands-for-fire-tv/901314)
+    (30 posts, 2025-06-13 to 2026-04-18). References such as "(#9)" are post numbers in
+    that thread. Amazon can change or remove any of this in an update.
+
+    ## Call sequence
+
+    1. **Wake** the remote service: `POST http://{host}:8009/apps/FireTVRemote`. Until it is
+       running, nothing listens on 8080 and connections are refused (#3).
+    2. **Show a PIN** on the TV: `POST /v1/FireTV/pin/display`.
+    3. **Exchange the PIN** for a client token: `POST /v1/FireTV/pin/verify`. The token is
+       the `description` field of the response.
+    4. **Send commands** with both `X-Api-Key` and `X-Client-Token`.
+
+    Store the token and reuse it. Pair again if the device resets itself, which was seen on
+    an older stick (#17, #21).
+
+    ## Client notes
+
+    - **TLS:** callers have to disable certificate verification for port 8080 (`curl -k`,
+      `verify_ssl: false`). Limit that exception to the Fire TV's address.
+    - **Content-Type:** send `application/json` whenever there is a body. Without it, a valid
+      `scan` request fails with "Bad arguments supplied" (#9).
+    - **User-Agent:** working examples send `okhttp/4.10.0` on control calls. Nobody reported
+      whether it is required.
+    - **Sleep:** the service stops responding after the device has been idle. Sending the wake
+      call before each command is the workaround used in #29 and #30.
+    - **Connection errors:** refused connections (#3, #22, #25) and TLS disconnects (#16) happen
+      below HTTP, so they never appear as a response documented here. The TLS case cleared up
+      without a known cause (#18).
+
+    ## Recovering from a failed connection
+
+    When the remote service is not running, any call to port 8080 fails before HTTP, so there is
+    no status code or body. Seen on a real device with a valid token:
+
+    ```
+    curl: (7) Failed to connect to 192.168.1.40 port 8080 after 1043 ms: Couldn't connect to server
+    ```
+
+    Calling `wakeRemoteService` fixes this. Clients should:
+
+    1. Send the command.
+    2. If the connection fails, call `POST http://{host}:8009/apps/FireTVRemote`.
+    3. Retry the command with the same token. A failed connection does not mean the token is
+       invalid, so do not pair again.
+    4. If the wake call also fails, the device may be off or its address may have changed.
+
+    How long the service takes to start listening after the wake call has not been measured.
+
+    ## Device reports
+
+    | Device | Report |
+    |---|---|
+    | Fire TV Stick 4K Max, 2nd gen (2023) | Works (#1, #30); needed a reboot after an update (#29); some users get connection refused (#25) |
+    | Fire TV Stick 4K Max, 1st gen | Works (#25) |
+    | Fire TV Stick 4K, 1st gen, Fire OS 6.7.1.1 | Works (#7, #9) |
+    | "Original 4K" (older model) | Works, but had to be paired again after resetting itself (#21) |
+    | Fire TV Cube, 3rd gen | Works (#22, #25) |
+
+    ## Known gaps
+
+    - **Error status codes** have not been captured, so errors are documented under `default`.
+      Successful commands return `200` with `{"description":"OK"}` (device test). The wake
+      call's `201` comes from the thread (#25).
+    - **Power on/off** has no confirmed command (#12, #26). `sleep` is confirmed.
+    - **Voice audio** appears to use a websocket whose protocol is unknown (#26, #31).
+    - **Reading state** (current app, playback, volume) is not covered in the thread.
+externalDocs:
+  description: Source thread
+  url: https://community.home-assistant.io/t/rest-commands-for-fire-tv/901314
+
+servers:
+  - url: https://{host}:8080
+    description: Remote control service. Only listens after the wake call.
+    variables:
+      host:
+        default: 192.168.1.100
+        description: LAN address of the Fire TV.
+
+security:
+  - ApiKey: []
+    ClientToken: []
+
+tags:
+  - name: Wake
+    description: Start the remote service on the device.
+  - name: Pairing
+    description: Obtain a client token.
+  - name: Remote
+    description: Navigation and system keys.
+  - name: Media
+    description: Playback control.
+  - name: Apps
+    description: Launch installed apps.
+  - name: Text
+    description: Text entry (experimental).
+  - name: Voice
+    description: Voice capture (incomplete).
+
+paths:
+  /apps/FireTVRemote:
+    servers:
+      - url: http://{host}:8009
+        description: Wake endpoint. Plain HTTP, on a different port from the control API.
+        variables:
+          host:
+            default: 192.168.1.100
+            description: LAN address of the Fire TV.
+    post:
+      tags: [Wake]
+      operationId: wakeRemoteService
+      summary: Start the remote service
+      description: |
+        Starts the on-device remote app so that port 8080 accepts connections. Call it when a
+        request to port 8080 fails to connect, then retry that request. Send an empty body.
+        The captured request and response are in #25; no API key or token was sent.
+      security: []
+      x-codeSamples:
+        - lang: Shell
+          label: Wake
+          source: |
+            curl --request POST \
+              --url 'http://192.168.1.40:8009/apps/FireTVRemote'
+      responses:
+        '201':
+          description: Remote service started.
+          headers:
+            Location:
+              description: URL of the running app instance.
+              schema:
+                type: string
+                format: uri
+              example: https://192.168.1.40:8009/apps/FireTVRemote
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /v1/FireTV/pin/display:
+    post:
+      tags: [Pairing]
+      operationId: displayPin
+      summary: Show a pairing PIN on the TV
+      description: |
+        The device may need to be woken first (#1).
+
+        Request tested against a real device, authenticated with `X-Api-Key` only.
+      security:
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PinDisplayRequest'
+            example:
+              friendlyName: John Doe Fire TV
+      x-codeSamples:
+        - lang: Shell
+          label: Show PIN
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/FireTV/pin/display' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'Content-Type: application/json' \
+              --data '{"friendlyName": "John Doe Fire TV"}'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /v1/FireTV/pin/verify:
+    post:
+      tags: [Pairing]
+      operationId: verifyPin
+      summary: Exchange the PIN for a client token
+      description: |
+        The PIN is not returned by any API call. `displayPin` shows it on the TV screen, and the
+        user has to read it there and type it into the client.
+
+        The response's `description` field is the client token. Store it and send it as
+        `X-Client-Token` on all later commands.
+
+        Request tested against a real device, authenticated with `X-Api-Key` only.
+      security:
+        - ApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PinVerifyRequest'
+            example:
+              pin: '8382'
+      x-codeSamples:
+        - lang: Shell
+          label: Verify PIN
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/FireTV/pin/verify' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'Content-Type: application/json' \
+              --data '{"pin": "8382"}'
+      responses:
+        '200':
+          description: PIN accepted. `description` holds the client token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PinVerifyResponse'
+              example:
+                description: Wj9PP8I
+        default:
+          $ref: '#/components/responses/Error'
+
+  /v1/FireTV:
+    post:
+      tags: [Remote]
+      operationId: sendRemoteAction
+      summary: Press a navigation or system key
+      description: |
+        Send without a body.
+
+        The enum holds only the values confirmed in #1. Post #27 also lists `EPG`, `VOLUME_UP`,
+        `VOLUME_DOWN`, `MUTE` and `POWER`, but these are command names from an integration's
+        source. The thread gives no endpoint or wire value for them, so they are left out until
+        tested on a device.
+      parameters:
+        - name: action
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/RemoteAction'
+          example: dpad_right
+      x-codeSamples:
+        - lang: Shell
+          label: Press right
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/FireTV?action=dpad_right' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'X-Client-Token: YOUR_CLIENT_TOKEN'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /v1/media:
+    post:
+      tags: [Media]
+      operationId: sendMediaAction
+      summary: Control playback
+      description: |
+        - `play` toggles play/pause and needs no body (#1, #3).
+        - `scan` fast-forwards or rewinds. It requires a `MediaScanRequest` body **and** a JSON
+          `Content-Type` (#9).
+
+        OpenAPI cannot make the body depend on a query parameter, so it is marked optional here.
+        Post #27 also lists a separate `PAUSE` command, without giving its wire value.
+      parameters:
+        - name: action
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/MediaAction'
+          example: scan
+      requestBody:
+        description: Required for `scan`; omit for `play`.
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaScanRequest'
+            examples:
+              fastForward:
+                summary: Fast forward
+                value:
+                  direction: forward
+                  keyAction:
+                    keyActionType: keyDown
+              rewind:
+                summary: Rewind
+                value:
+                  direction: back
+                  keyAction:
+                    keyActionType: keyDown
+      x-codeSamples:
+        - lang: Shell
+          label: Play/pause
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/media?action=play' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'X-Client-Token: YOUR_CLIENT_TOKEN'
+        - lang: Shell
+          label: Fast forward
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/media?action=scan' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'X-Client-Token: YOUR_CLIENT_TOKEN' \
+              --header 'Content-Type: application/json' \
+              --data '{"direction": "forward", "keyAction": {"keyActionType": "keyDown"}}'
+        - lang: Shell
+          label: Rewind
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/media?action=scan' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'X-Client-Token: YOUR_CLIENT_TOKEN' \
+              --header 'Content-Type: application/json' \
+              --data '{"direction": "back", "keyAction": {"keyActionType": "keyDown"}}'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /v1/FireTV/app/{packageName}:
+    post:
+      tags: [Apps]
+      operationId: launchApp
+      summary: Launch an app
+      description: |
+        Launches an app by its Android package name. Send without a body. Other package names
+        should work too; these are the ones reported in #1 and #5:
+
+        | App | Package |
+        |---|---|
+        | Hotstar | `in.startv.hotstar` |
+        | YouTube | `com.amazon.firetv.youtube` |
+        | Netflix | `com.netflix.ninja` |
+        | Spotify | `com.spotify.tv.android` |
+        |Airtel XStreme Play | `tv.airtel.xstream.tvapp` |
+        | Prime Video | `com.amazon.avod` |
+      parameters:
+        - name: packageName
+          in: path
+          required: true
+          description: Android package name of the app.
+          schema:
+            type: string
+          example: com.netflix.ninja
+      x-codeSamples:
+        - lang: Shell
+          label: Launch Netflix
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/FireTV/app/com.netflix.ninja' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'X-Client-Token: YOUR_CLIENT_TOKEN'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /v1/FireTV/keyboard:
+    post:
+      tags: [Text]
+      operationId: sendText
+      summary: Send text (experimental)
+      description: |
+        Sends text to the device. The author calls this experimental and not fully worked out
+        (#1, #26). Whether a text field must be focused, and whether the text replaces or appends
+        to existing input, is not stated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeyboardRequest'
+            example:
+              text: The Text You Are Sending
+      x-codeSamples:
+        - lang: Shell
+          label: Send text
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/FireTV/keyboard' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'X-Client-Token: YOUR_CLIENT_TOKEN' \
+              --header 'Content-Type: application/json' \
+              --data '{"text": "The Text You Are Sending"}'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /v1/FireTV/voiceCommand:
+    post:
+      tags: [Voice]
+      operationId: controlVoiceCommand
+      summary: Start or stop voice listening (incomplete)
+      description: |
+        Only starts or stops listening (#31). The audio itself seems to travel over a websocket
+        that nobody has documented, so this call is not enough to implement voice control.
+        Headers were not given; the same authentication as the other commands is assumed.
+      parameters:
+        - name: action
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/VoiceAction'
+          example: start
+      x-codeSamples:
+        - lang: Shell
+          label: Start listening
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/FireTV/voiceCommand?action=start' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'X-Client-Token: YOUR_CLIENT_TOKEN'
+        - lang: Shell
+          label: Stop listening
+          source: |
+            curl --request POST --insecure \
+              --url 'https://192.168.1.40:8080/v1/FireTV/voiceCommand?action=stop' \
+              --header 'X-Api-Key: 0987654321' \
+              --header 'X-Client-Token: YOUR_CLIENT_TOKEN'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        default:
+          $ref: '#/components/responses/Error'
+
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: Fixed value `0987654321` in every example in the thread. Not a per-user secret.
+    ClientToken:
+      type: apiKey
+      in: header
+      name: X-Client-Token
+      description: Token returned by `verifyPin`. Treat it as a secret.
+
+  responses:
+    Ok:
+      description: |
+        Request accepted. Status and body confirmed on a real device; the same body was reported
+        for `scan` in #9.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/StatusResponse'
+          example:
+            description: OK
+    Error:
+      description: |
+        Request rejected. Status codes were not reported. Known cases are bad arguments, which
+        also covers a missing JSON `Content-Type` (#3, #9), and an authentication error for a
+        wrong token, whose body was not quoted (#3).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/StatusResponse'
+          example:
+            description: Bad arguments supplied. Please check inputs.
+
+  schemas:
+    PinDisplayRequest:
+      type: object
+      required: [friendlyName]
+      properties:
+        friendlyName:
+          type: string
+          description: Name identifying this pairing.
+          example: John Doe Fire TV
+    PinVerifyRequest:
+      type: object
+      required: [pin]
+      properties:
+        pin:
+          type: string
+          description: |
+            Four-digit PIN that the user reads from the TV screen and enters by hand. Sent as a
+            string, so leading zeros are kept.
+          pattern: '^[0-9]{4}$'
+          example: '8382'
+    PinVerifyResponse:
+      type: object
+      required: [description]
+      properties:
+        description:
+          type: string
+          description: |
+            Client token, despite the field name. Send it as `X-Client-Token` on all later
+            commands. Treat it as a secret.
+    RemoteAction:
+      type: string
+      enum:
+        - dpad_up
+        - dpad_down
+        - dpad_left
+        - dpad_right
+        - select
+        - home
+        - back
+        - menu
+        - sleep
+    MediaAction:
+      type: string
+      enum: [play, scan]
+    MediaScanRequest:
+      type: object
+      required: [direction, keyAction]
+      properties:
+        direction:
+          type: string
+          description: Must be `forward`, not `forwards` (#4).
+          enum: [forward, back]
+        keyAction:
+          $ref: '#/components/schemas/KeyAction'
+    KeyAction:
+      type: object
+      required: [keyActionType]
+      properties:
+        keyActionType:
+          type: string
+          description: Only `keyDown` appears in the thread.
+          enum: [keyDown]
+    KeyboardRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+    VoiceAction:
+      type: string
+      enum: [start, stop]
+    StatusResponse:
+      type: object
+      required: [description]
+      properties:
+        description:
+          type: string
+          description: Human-readable result.
