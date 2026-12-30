@@ -25,7 +25,7 @@ import net.remote.app.R
 fun AppTiles(onLaunch: (FireTvApp) -> Unit) {
     Row(
         // The padding is inside the scrolling part, so tiles slide under the screen's edge.
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 24.dp, top = 12.dp, end = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FireTvApp.entries.forEach { app -> AppTile(app, onLaunch) }
@@ -35,7 +35,7 @@ fun AppTiles(onLaunch: (FireTvApp) -> Unit) {
 @Composable
 private fun AppTile(app: FireTvApp, onLaunch: (FireTvApp) -> Unit) = Surface(
     onClick = vibrating { onLaunch(app) },
-    modifier = Modifier.size(width = 112.dp, height = 68.dp),
+    modifier = Modifier.size(width = 128.dp, height = 80.dp),
     shape = MaterialTheme.shapes.large,
     // Dark, because part of the Prime Video logo is nearly white.
     color = MaterialTheme.colorScheme.surfaceContainerHighest,

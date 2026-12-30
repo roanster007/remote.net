@@ -7,11 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -55,28 +60,41 @@ fun RemoteScreen(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column {
             AppTiles(onLaunch)
-            RemoteKeys(problem, onPress, onOpenKeyboard, onPairAgain)
+            ProblemMessage(problem)
+            RemoteKeys(onPress, onOpenKeyboard, onPairAgain)
         }
     }
 }
 
+/** Also the gap between the tiles and the keys, which must not move when a message appears. */
+@Composable
+private fun ProblemMessage(problem: Problem?) = Text(
+    text = problem?.let { stringResource(it.message) }.orEmpty(),
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 24.dp)
+        .heightIn(min = 48.dp)
+        .wrapContentHeight()
+        .semantics { liveRegion = LiveRegionMode.Polite },
+    color = MaterialTheme.colorScheme.error,
+    textAlign = TextAlign.Center,
+)
+
 @Composable
 private fun RemoteKeys(
-    problem: Problem?,
     onPress: (RemoteButton) -> Unit,
     onOpenKeyboard: () -> Unit,
     onPairAgain: () -> Unit,
 ) {
-    CenteredColumn {
-        // Keeps its height when empty, so the buttons do not move under the user's finger.
-        Text(
-            text = problem?.let { stringResource(it.message) }.orEmpty(),
-            modifier = Modifier.heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            color = MaterialTheme.colorScheme.error,
-            textAlign = TextAlign.Center,
-        )
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         KeyRow {
             RoundKey(R.drawable.ic_sleep, R.string.key_sleep) { onPress(RemoteButton.SLEEP) }
+            // TODO: send the volume commands. Until then these do nothing, and do not vibrate as if they had.
+            VolumeKey(onUp = {}, onDown = {})
             RoundKey(R.drawable.ic_search, R.string.key_search, onOpenKeyboard)
         }
         DirectionPad(onPress)
@@ -126,9 +144,32 @@ private fun RoundKey(@DrawableRes icon: Int, @StringRes label: Int, onClick: () 
         Icon(painterResource(icon), contentDescription = stringResource(label), Modifier.size(30.dp))
     }
 
+/** One upright pill with + above −. */
+@Composable
+private fun VolumeKey(onUp: () -> Unit, onDown: () -> Unit) =
+    Column(Modifier.background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)) {
+        VolumeHalf(R.drawable.ic_volume_up, R.string.key_volume_up, onUp)
+        VolumeHalf(R.drawable.ic_volume_down, R.string.key_volume_down, onDown)
+    }
+
+@Composable
+private fun VolumeHalf(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) =
+    IconButton(onClick = onClick, modifier = Modifier.size(width = 68.dp, height = 66.dp)) {
+        Icon(
+            painterResource(icon),
+            contentDescription = stringResource(label),
+            modifier = Modifier.size(30.dp),
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    }
+
 @Composable
 private fun KeyRow(content: @Composable () -> Unit) =
-    Row(Modifier.width(ROWS_WIDTH), horizontalArrangement = Arrangement.SpaceBetween) { content() }
+    Row(
+        Modifier.width(ROWS_WIDTH),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
 
 /** Vibrates on each press, since the user is looking at the TV and not at the phone. */
 @Composable
