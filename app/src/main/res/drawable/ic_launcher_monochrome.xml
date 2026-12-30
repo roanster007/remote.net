@@ -1,0 +1,16 @@
+<!-- Android 13 and later tint this for themed icons. The full logo would become a solid square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M49,44h10a5,5 0 0,1 5,5v26a5,5 0 0,1 -5,5h-10a5,5 0 0,1 -5,-5v-26a5,5 0 0,1 5,-5zM54,49a6,6 0 1,0 0,12a6,6 0 1,0 0,-12zM54,52.5a2.5,2.5 0 1,1 0,5a2.5,2.5 0 1,1 0,-5zM49.5,66h3v3h-3zM55.5,66h3v3h-3zM49.5,72h3v3h-3zM55.5,72h3v3h-3z" />
+    <path
+        android:pathData="M48.3,38.3a8,8 0 0,1 11.4,0M43.4,33.4a15,15 0 0,1 21.2,0"
+        android:strokeWidth="3"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+</vector>
