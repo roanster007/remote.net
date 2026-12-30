@@ -1,0 +1,136 @@
+<p align="center"><img src="assets/remote-logo.png" alt="remote.net logo" width="200"></p>
+
+# remote.net
+
+An Android app that turns your phone into a WiFi remote for a Fire TV, and for the volume of the TV it is
+plugged into.
+
+## Aim
+
+Replace the remotes on the sofa with one app that:
+
+- **covers both devices:** the Fire TV Stick for navigation and apps, and the TV itself for sound;
+- **stays on your home network:** the app talks directly to the devices, with no account or cloud service;
+- **does not depend on one brand:** Fire TV code is kept in its own module, apart from the general remote logic.
+
+## Functionality
+
+| Feature | What it does |
+|---|---|
+| Finding the TV | Finds the Fire TV on your WiFi and wakes it if it is asleep |
+| Pairing | Asks once for the PIN shown on the TV, then remembers it |
+| Navigation | Arrows, OK, Back, Home, Menu and Sleep |
+| Playback | Play/pause, rewind and fast forward |
+| App tiles | Opens Hotstar, YouTube, Netflix, Spotify, Airtel Xstream Play or Prime Video |
+| Typing | Sends text from the phone's keyboard to the TV |
+| Sound | Volume up, volume down and mute, on the TV itself |
+
+Buttons on the remote vibrate when pressed, so you can keep your eyes on the TV.
+
+## Setup
+
+### You need
+
+- An Android phone with Android 8.0 or later, with
+  [USB debugging](https://developer.android.com/studio/debug/dev-options) turned on.
+- A Fire TV on the same WiFi network as the phone.
+- For volume and mute: a TV on the same network that supports UPnP (often listed as DLNA).
+- A computer with JDK 17 or later and the Android SDK. See [docs/setup.md](docs/setup.md) to install the SDK.
+
+### Build and install
+
+1. Build the app from the root of the project:
+
+   ```sh
+   ./gradlew assembleDebug
+   ```
+
+2. Connect the phone by USB, accept the prompt on its screen, and find its serial number:
+
+   ```sh
+   adb devices
+   ```
+
+3. Install the app on that phone. `-r` replaces an earlier version and keeps its pairing:
+
+   ```sh
+   adb -s PHONE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+Always name the phone with `-s`: `adb` may also be connected to the Fire TV. For the same reason, avoid
+`./gradlew installDebug`, which installs on every connected device.
+
+### First use
+
+1. Turn on the TV and open the app. On Android 17 and later, allow access to the local network.
+2. Enter the 4-digit PIN shown on the TV.
+
+If the TV stops accepting the pairing, the app shows a new PIN. You can also choose **Pair again** at the
+bottom of the remote.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph phone [Phone]
+        app["app/<br>screens and connection logic"]
+        firetv["firetv/<br>Fire TV client"]
+        remote["remote/<br>buttons, volume and mute"]
+        app --> firetv
+        app --> remote
+        firetv --> remote
+    end
+    firetv -- "SSDP, HTTP, HTTPS" --> stick["Fire TV"]
+    remote -- "SSDP, SOAP over HTTP" --> tv["TV (UPnP renderer)"]
+```
+
+| Module | Contents |
+|---|---|
+| `app/` | The Android app, in Jetpack Compose. `TvConnection` connects, pairs and sends commands, and the screens show its state. The pairing token is stored in SQLite. |
+| `firetv/` | Everything specific to Fire TV: discovery, pairing and commands. |
+| `remote/` | Everything that is not tied to a brand: the list of buttons, and sound control over UPnP. |
+
+`firetv/` and `remote/` are plain JVM modules, so they can be tested without a phone.
+
+## Protocols
+
+The Fire TV and the TV are separate devices with their own IP addresses, so the app finds and controls each one
+separately.
+
+| Step | Fire TV | TV |
+|---|---|---|
+| Find | SSDP search for a DIAL service | SSDP search for a UPnP `MediaRenderer`, on the first volume or mute press |
+| Wake | HTTP on port 8009 | Not supported |
+| Authorize | PIN exchanged for a token | None |
+| Control | JSON over HTTPS on port 8080 | SOAP over HTTP, using the UPnP `RenderingControl` service |
+
+- **SSDP** finds devices by sending a multicast message that they answer with their address.
+- **A command that the device may have received is never sent again.** Losing a press is better than doubling it.
+- **The Fire TV API is unofficial.** Amazon does not publish it, and an update could change it.
+
+## Limitations
+
+- It works with one Fire TV at a time.
+- Sound control uses the first UPnP renderer that answers. With several on the network, such as a speaker, that
+  may be the wrong one.
+- The mute button does not show whether the TV is muted.
+- The Fire TV's certificate cannot be verified, so someone on your network could pose as it. Use the app only on
+  a network you trust.
+- Voice control is not supported.
+
+## Development
+
+Build, lint and run all tests:
+
+```sh
+./gradlew assembleDebug lint test
+```
+
+- [docs/setup.md](docs/setup.md): development setup, tests and the discovery command
+- [firetv/README.md](firetv/README.md): using the Fire TV client, its behaviour and timings
+- [firetv/openapi.yaml](firetv/openapi.yaml): the Fire TV API
+- [firetv/discovery.md](firetv/discovery.md): how a Fire TV is recognized
+
+## License
+
+[Apache License 2.0](LICENSE). This project is not affiliated with Amazon.
