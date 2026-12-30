@@ -95,7 +95,7 @@ private fun RemoteKeys(
             RoundKey(R.drawable.ic_sleep, R.string.key_sleep) { onPress(RemoteButton.SLEEP) }
             // TODO: send the volume commands. Until then these do nothing, and do not vibrate as if they had.
             VolumeKey(onUp = {}, onDown = {})
-            RoundKey(R.drawable.ic_search, R.string.key_search, onOpenKeyboard)
+            RoundKey(R.drawable.ic_keyboard, R.string.key_keyboard, onOpenKeyboard)
         }
         DirectionPad(onPress)
         KeyRow {
