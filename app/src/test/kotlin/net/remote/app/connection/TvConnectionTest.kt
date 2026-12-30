@@ -26,17 +26,19 @@ class TvConnectionTest {
     private class FakeTv(var pin: String = "1234") : HttpTransport {
         val calls = mutableListOf<String>()
         var lastToken: String? = null
+        var lastJson: String? = null
         var failure: IOException? = null
         var status = 200
 
-        /** Results for the next button presses, before going back to "OK". */
+        /** Results for the next button presses or texts, before going back to "OK". */
         val pressResults = ArrayDeque<() -> HttpResponse>()
 
         override fun post(request: HttpRequest): HttpResponse {
             calls += request.url.substringAfterLast('/')
             lastToken = request.headers["X-Client-Token"]
+            lastJson = request.json
             failure?.let { throw it }
-            if ("action=" in request.url) pressResults.removeFirstOrNull()?.let { return it() }
+            if ("action=" in request.url || request.url.endsWith("/keyboard")) pressResults.removeFirstOrNull()?.let { return it() }
             val description = when {
                 !request.url.endsWith("/pin/verify") -> "OK"
                 request.json.orEmpty().contains(pin) -> "NEW"
@@ -331,6 +333,120 @@ class TvConnectionTest {
         connection.press(RemoteButton.HOME)
 
         assertTrue(tv.calls.isEmpty())
+    }
+
+    private fun typing(io: CoroutineContext = EmptyCoroutineContext) = connected(io).also { it.openKeyboard() }
+
+    @Test
+    fun `submitted text is sent as typed, then the remote is shown`() {
+        val connection = typing()
+        assertTrue(connection.state.value is ConnectionState.EnterText)
+        assertTrue(tv.calls.isEmpty())
+        connection.sendText("the crown ")
+
+        assertEquals(listOf("keyboard"), tv.calls)
+        assertEquals("""{"text":"the crown "}""", tv.lastJson)
+        assertEquals("OLD", tv.lastToken)
+        assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `text that fails is not sent again and leaves the keyboard open`() {
+        val connection = typing()
+        tv.pressResults += timeout
+        connection.sendText("hi")
+
+        assertEquals(listOf("keyboard"), tv.calls)
+        val state = connection.state.value as ConnectionState.EnterText
+        assertEquals(Problem.OTHER, state.problem)
+        assertEquals(false, state.sending)
+    }
+
+    @Test
+    fun `an invalid token while sending text starts pairing, and back does not return to the remote`() {
+        val connection = typing()
+        tv.pressResults += invalidToken
+        connection.sendText("hi")
+
+        assertEquals(ConnectionState.EnterPin(), connection.state.value)
+        assertTrue(connection.back())
+        assertEquals(ConnectionState.Disconnected(), connection.state.value)
+    }
+
+    @Test
+    fun `back closes the keyboard, also while sending`() {
+        val io = ManualDispatcher()
+        val connection = typing(io)
+        connection.sendText("hi")
+        assertEquals(true, (connection.state.value as ConnectionState.EnterText).sending)
+        assertTrue(connection.back())
+        assertTrue(connection.state.value is ConnectionState.Connected)
+        io.runNext()
+
+        assertTrue(connection.state.value is ConnectionState.Connected)
+    }
+
+    @Test
+    fun `a press still being sent does not close the keyboard, and those behind it are sent`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        connection.press(RemoteButton.DOWN)
+        connection.press(RemoteButton.SELECT)
+        connection.openKeyboard()
+        io.runNext()
+        io.runNext()
+
+        assertEquals(listOf("FireTV?action=dpad_down", "FireTV?action=select"), tv.calls)
+        assertTrue(connection.state.value is ConnectionState.EnterText)
+    }
+
+    @Test
+    fun `back leaves the app from the remote, the first pairing screen and the not connected screen`() {
+        assertEquals(false, connected().back())
+
+        store.token = null
+        val connection = connection()
+        connection.connect()
+        assertEquals(ConnectionState.EnterPin(), connection.state.value)
+        assertEquals(false, connection.back())
+
+        connection.cancel()
+        assertEquals(false, connection.back())
+    }
+
+    @Test
+    fun `back from pairing again returns to the working remote, also after a wrong PIN`() {
+        val connection = connected()
+        connection.requestPin()
+        connection.submitPin("0000")
+        connection.requestPin()
+        assertTrue(connection.back())
+        connection.press(RemoteButton.HOME)
+
+        assertTrue(connection.state.value is ConnectionState.Connected)
+        assertEquals("OLD", tv.lastToken)
+    }
+
+    @Test
+    fun `back from pairing after a rejected token does not return to the remote`() {
+        val connection = connected()
+        tv.pressResults += invalidToken
+        connection.press(RemoteButton.HOME)
+        assertTrue(connection.back())
+
+        assertEquals(ConnectionState.Disconnected(), connection.state.value)
+    }
+
+    @Test
+    fun `back while connecting from the not connected screen returns there`() {
+        val io = ManualDispatcher()
+        val connection = connection(io = io)
+        connection.connect()
+        assertEquals(false, connection.back())
+        connection.cancel()
+        connection.connect()
+        assertTrue(connection.back())
+        assertEquals(ConnectionState.Disconnected(), connection.state.value)
     }
 
     @Test

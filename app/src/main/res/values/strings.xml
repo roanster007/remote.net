@@ -32,7 +32,14 @@
     <string name="key_home">Home</string>
     <string name="key_menu">Menu</string>
     <string name="key_sleep">Sleep</string>
+    <string name="key_search">Search</string>
     <string name="key_rewind">Rewind</string>
     <string name="key_play_pause">Play or pause</string>
     <string name="key_fast_forward">Fast forward</string>
+
+    <string name="keyboard_title">Type on your TV</string>
+    <string name="keyboard_text">Text to send</string>
+    <string name="submit">Submit</string>
+    <string name="sending">Sending…</string>
+    <string name="back_to_remote">Back to remote</string>
 </resources>

@@ -40,20 +40,31 @@ class TvConnection(
     private var tv: FireTvClient? = null
     private var job: Job? = null
 
+    /** Where Back leads from connecting and pairing, or null if the app opened there. */
+    private var backTo: ConnectionState? = null
+
     private val presses = SupervisorJob(scope.coroutineContext[Job])
     private val pressOrder = Mutex()
 
     /** Wakes the TV and connects with the stored token, or starts pairing if there is none. */
-    fun connect() = run(ConnectionState.Connecting) {
-        val found = findTv() ?: return@run ConnectionState.Disconnected(Problem.NO_TV_FOUND)
-        tv = found
-        found.wake()
-        val token = TokenManager(found, store).getToken()
-        if (token != null) ConnectionState.Connected(found.withToken(token)) else showPin(found)
+    fun connect() {
+        if (state.value is ConnectionState.Disconnected) backTo = ConnectionState.Disconnected()
+        run(ConnectionState.Connecting) {
+            val found = findTv() ?: return@run ConnectionState.Disconnected(Problem.NO_TV_FOUND)
+            tv = found
+            found.wake()
+            val token = TokenManager(found, store).getToken()
+            if (token != null) ConnectionState.Connected(found.withToken(token)) else showPin(found)
+        }
     }
 
     /** Shows a new PIN on the TV. Any stored token is kept until the PIN is accepted. */
     fun requestPin() {
+        (state.value as? ConnectionState.Connected)?.let { backTo = it.copy(problem = null) }
+        askForPin()
+    }
+
+    private fun askForPin() {
         val tv = tv ?: return connect()
         run(ConnectionState.Connecting) { showPin(tv) }
     }
@@ -79,29 +90,78 @@ class TvConnection(
     fun press(button: RemoteButton) {
         scope.launch(presses) {
             pressOrder.withLock {
-                val connected = state.value as? ConnectionState.Connected ?: return@launch
+                val tv = when (val current = state.value) {
+                    is ConnectionState.Connected -> current.tv
+                    // Pressed just before opening the keyboard.
+                    is ConnectionState.EnterText -> current.tv
+                    else -> return@launch
+                }
                 try {
-                    withContext(io) { connected.tv.press(button) }
-                    mutableState.value = connected.copy(problem = null)
+                    withContext(io) { tv.press(button) }
+                    showPressResult(problem = null)
                 } catch (_: FireTvInvalidTokenException) {
-                    requestPin()
+                    // Not back to the remote, whose buttons no longer work.
+                    backTo = ConnectionState.Disconnected()
+                    askForPin()
                 } catch (e: IOException) {
                     // Drop the presses still waiting: acting on them later would surprise the user.
                     presses.cancelChildren()
-                    mutableState.value = connected.copy(problem = problemFor(e))
+                    showPressResult(problemFor(e))
                 }
             }
         }
     }
 
-    fun cancel() = disconnect(problem = null)
+    /** Only on the remote itself: a late result must not close the keyboard. */
+    private fun showPressResult(problem: Problem?) {
+        (state.value as? ConnectionState.Connected)?.let { mutableState.value = it.copy(problem = problem) }
+    }
 
-    fun permissionDenied() = disconnect(Problem.NO_PERMISSION)
+    fun openKeyboard() {
+        (state.value as? ConnectionState.Connected)?.let { mutableState.value = ConnectionState.EnterText(it.tv) }
+    }
 
-    private fun disconnect(problem: Problem?) {
+    /**
+     * Sends [text] to the TV, then returns to the remote. If that fails, the keyboard stays open so that the
+     * user can decide whether to send it again.
+     */
+    fun sendText(text: String) {
+        val typing = state.value as? ConnectionState.EnterText ?: return
+        // Used if the token turns out to be invalid and this leads to pairing.
+        backTo = ConnectionState.Disconnected()
+        run(typing.copy(sending = true, problem = null)) {
+            try {
+                typing.tv.text.send(text)
+                ConnectionState.Connected(typing.tv)
+            } catch (e: FireTvInvalidTokenException) {
+                showPin(tv ?: throw e)
+            } catch (e: IOException) {
+                typing.copy(problem = problemFor(e))
+            }
+        }
+    }
+
+    /** Goes to the previous screen. Returns false if there is none, so that the app should be left. */
+    fun back(): Boolean {
+        val target = when (val current = state.value) {
+            is ConnectionState.EnterText -> ConnectionState.Connected(current.tv)
+            ConnectionState.Connecting, is ConnectionState.EnterPin -> backTo
+            ConnectionState.WrongPin -> backTo ?: ConnectionState.Disconnected()
+            is ConnectionState.Connected, is ConnectionState.Disconnected -> null
+        }
+        target?.let(::show)
+        return target != null
+    }
+
+    fun cancel() = show(ConnectionState.Disconnected())
+
+    fun permissionDenied() = show(ConnectionState.Disconnected(Problem.NO_PERMISSION))
+
+    /** Shows [state] now, ignoring the result of whatever is still running. */
+    private fun show(state: ConnectionState) {
         job?.cancel()
         presses.cancelChildren()
-        mutableState.value = ConnectionState.Disconnected(problem)
+        mutableState.value = state
     }
 
     private fun showPin(tv: FireTvClient): ConnectionState {

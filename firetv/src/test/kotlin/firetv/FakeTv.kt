@@ -6,7 +6,6 @@ import firetv.transport.HttpTransport
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 
 /** Stands in for the TV: records requests and plays back queued results, then answers "OK". */
 class FakeTv : HttpTransport {
@@ -29,12 +28,12 @@ class FakeTv : HttpTransport {
     }
 
     /** Asserts that exactly one paired command was sent, to [path] on the control port. */
-    fun assertCommand(path: String, json: String?) {
+    fun assertCommand(path: String, json: String?, keepAlive: Boolean = true) {
         val request = requests.single()
         assertEquals("https://192.168.1.40:8080$path", request.url)
         assertEquals("0987654321", request.headers["X-Api-Key"])
         assertEquals("TOKEN", request.headers["X-Client-Token"])
-        assertTrue(request.keepAlive)
+        assertEquals(keepAlive, request.keepAlive)
         assertEquals("okhttp/4.10.0", request.headers["User-Agent"])
         if (json == null) assertNull(request.json) else assertEquals(json, request.json)
     }

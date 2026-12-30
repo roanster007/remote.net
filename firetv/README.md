@@ -44,7 +44,7 @@ tokens.submitPin(pinTypedByTheUser)    // stores the new token in place of the o
 
 ### Connection reuse
 
-Opening a connection takes longer than sending a command, so commands less than 3 seconds apart share one
+Opening a connection takes longer than sending a command, so button presses less than 3 seconds apart share one
 (`UrlConnectionTransport`). After 3 idle seconds, or any connection failure, the next command opens a new one.
 
 Measured on 2026-12-30 with rejected requests, from a Mac on WiFi to a Fire TV Stick on the same network:
@@ -57,7 +57,7 @@ Measured on 2026-12-30 with rejected requests, from a Mac on WiFi to a Fire TV S
 
 - **Why 3 seconds:** the TV closes a connection after 5 idle seconds. A press sent on a closed connection is
   lost, since it is not sent again, so this leaves a margin.
-- **Pairing and waking never share a connection.** Typing a PIN takes longer than 5 seconds.
+- **Pairing, waking and sending text never share a connection.** Typing takes longer than the TV keeps one open.
 - **Use one `FireTvClient` for all commands,** and avoid sending several at once. When five connections were
   opened to the TV together, two got no answer.
 - **Not measured:** times from a phone, and for commands that the TV accepts. Do not measure this in the

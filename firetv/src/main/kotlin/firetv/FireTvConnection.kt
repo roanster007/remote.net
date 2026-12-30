@@ -19,9 +19,9 @@ internal class FireTvConnection(
     }
 
     /** Sends a command that needs pairing and answers "OK". */
-    fun command(path: String, json: String? = null) {
+    fun command(path: String, json: String? = null, keepAlive: Boolean = true) {
         val token = checkNotNull(clientToken) { "Pair with the Fire TV first" }
-        expectOk(send(path, json, mapOf("X-Client-Token" to token), keepAlive = true))
+        expectOk(send(path, json, mapOf("X-Client-Token" to token), keepAlive))
     }
 
     /**

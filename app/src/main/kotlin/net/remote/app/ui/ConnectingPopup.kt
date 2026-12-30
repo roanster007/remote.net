@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.sin
@@ -32,9 +33,8 @@ import net.remote.app.R
 private const val DOTS = 3
 
 @Composable
-fun ConnectingPopup() {
-    // Nothing to go back to, and connecting always ends by itself.
-    Dialog(onDismissRequest = {}) {
+fun ConnectingPopup(onBack: () -> Unit) {
+    Dialog(onDismissRequest = onBack, DialogProperties(dismissOnClickOutside = false)) {
         Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
             Column(
                 modifier = Modifier.padding(horizontal = 48.dp, vertical = 32.dp),

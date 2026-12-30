@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import net.remote.app.R
 
 private const val PIN_LENGTH = 4
@@ -37,7 +38,7 @@ fun PairingScreen(verifying: Boolean, wrongPin: Boolean, actions: ConnectionActi
     val focus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { focus.requestFocus() }
-    BackHandler(onBack = actions.cancel)
+    BackHandler(onBack = actions.back)
 
     CenteredColumn {
         Text(stringResource(R.string.pairing_title), style = MaterialTheme.typography.headlineSmall)
@@ -69,7 +70,8 @@ fun PairingScreen(verifying: Boolean, wrongPin: Boolean, actions: ConnectionActi
 
     if (wrongPin) {
         AlertDialog(
-            onDismissRequest = actions.cancel,
+            onDismissRequest = actions.back,
+            properties = DialogProperties(dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.wrong_pin_title)) },
             text = { Text(stringResource(R.string.wrong_pin_message)) },
             confirmButton = {

@@ -19,6 +19,16 @@ sealed interface ConnectionState {
      * failed, or null if it worked.
      */
     data class Connected(val tv: FireTvClient, val problem: Problem? = null) : ConnectionState
+
+    /**
+     * Paired, and typing text for the TV. [sending] is true while it is being sent. [problem] is why that
+     * failed, or null.
+     */
+    data class EnterText(
+        val tv: FireTvClient,
+        val sending: Boolean = false,
+        val problem: Problem? = null,
+    ) : ConnectionState
 }
 
 enum class Problem { NO_PERMISSION, NO_TV_FOUND, UNREACHABLE, REJECTED, OTHER }

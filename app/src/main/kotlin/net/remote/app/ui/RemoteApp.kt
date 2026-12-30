@@ -18,6 +18,10 @@ class ConnectionActions(
     val submitPin: (String) -> Unit,
     val cancel: () -> Unit,
     val press: (RemoteButton) -> Unit,
+    val openKeyboard: () -> Unit,
+    val sendText: (String) -> Unit,
+    /** Goes to the previous screen, or leaves the app if there is none. */
+    val back: () -> Unit,
 )
 
 /** Shows the screen for [state]. */
@@ -28,7 +32,7 @@ fun RemoteApp(state: ConnectionState, actions: ConnectionActions) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 when (state) {
                     is ConnectionState.Disconnected -> DisconnectedScreen(state.problem, actions.connect)
-                    ConnectionState.Connecting -> ConnectingPopup()
+                    ConnectionState.Connecting -> ConnectingPopup(onBack = actions.back)
                     is ConnectionState.EnterPin -> PairingScreen(
                         verifying = state.verifying,
                         wrongPin = false,
@@ -38,7 +42,14 @@ fun RemoteApp(state: ConnectionState, actions: ConnectionActions) {
                     is ConnectionState.Connected -> RemoteScreen(
                         problem = state.problem,
                         onPress = actions.press,
+                        onOpenKeyboard = actions.openKeyboard,
                         onPairAgain = actions.requestPin,
+                    )
+                    is ConnectionState.EnterText -> KeyboardScreen(
+                        sending = state.sending,
+                        problem = state.problem,
+                        onSubmit = actions.sendText,
+                        onBack = actions.back,
                     )
                 }
             }

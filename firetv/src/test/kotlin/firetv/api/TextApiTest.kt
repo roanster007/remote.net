@@ -9,9 +9,9 @@ class TextApiTest {
     private val tv = FakeTv()
 
     @Test
-    fun `send posts the escaped text`() {
+    fun `send posts the escaped text on its own connection`() {
         tv.paired.text.send("say \"hi\" \\ é")
-        tv.assertCommand("/v1/FireTV/keyboard", """{"text":"say \"hi\" \\ é"}""")
+        tv.assertCommand("/v1/FireTV/keyboard", """{"text":"say \"hi\" \\ é"}""", keepAlive = false)
     }
 
     @Test

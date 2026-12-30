@@ -36,6 +36,9 @@ class MainActivity : ComponentActivity() {
             submitPin = connection::submitPin,
             cancel = connection::cancel,
             press = connection::press,
+            openKeyboard = connection::openKeyboard,
+            sendText = connection::sendText,
+            back = { if (!connection.back()) moveTaskToBack(true) },
         )
         setContent {
             val state by connection.state.collectAsState()
