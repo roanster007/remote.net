@@ -51,7 +51,7 @@ info:
     1. Send the command.
     2. If the connection fails, call `POST http://{host}:8009/apps/FireTVRemote`.
     3. Retry the command with the same token. A failed connection does not mean the token is
-       invalid, so do not pair again.
+       invalid, so do not pair again. An invalid token is reported as a `403` instead.
     4. If the wake call also fails, the device may be off or its address may have changed.
 
     How long the service takes to start listening after the wake call has not been measured.
@@ -68,7 +68,10 @@ info:
 
     ## Known gaps
 
-    - **Error status codes** have not been captured, so errors are documented under `default`.
+    - **Error status codes:** a wrong client token or API key returns `403` (device test). Other
+      errors, such as bad arguments, have no captured status, so they are documented under
+      `default`. A wrong PIN is not an error status: it returns `200` with an empty `description`
+      (device test).
       Successful commands return `200` with `{"description":"OK"}` (device test). The wake
       call's `201` comes from the thread (#25).
     - **Power on/off** has no confirmed command (#12, #26). `sleep` is confirmed.
@@ -176,6 +179,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '403':
+          $ref: '#/components/responses/InvalidApiKey'
         default:
           $ref: '#/components/responses/Error'
 
@@ -190,6 +195,9 @@ paths:
 
         The response's `description` field is the client token. Store it and send it as
         `X-Client-Token` on all later commands.
+
+        If the PIN is wrong, the status is still `200` but `description` is an empty string. Check for
+        that before storing it.
 
         Request tested against a real device, authenticated with `X-Api-Key` only.
       security:
@@ -213,13 +221,23 @@ paths:
               --data '{"pin": "8382"}'
       responses:
         '200':
-          description: PIN accepted. `description` holds the client token.
+          description: |
+            PIN checked. `description` holds the client token, or is empty if the PIN was wrong.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PinVerifyResponse'
-              example:
-                description: Wj9PP8I
+              examples:
+                accepted:
+                  summary: PIN accepted
+                  value:
+                    description: Wj9PP8I
+                wrongPin:
+                  summary: Wrong PIN
+                  value:
+                    description: ''
+        '403':
+          $ref: '#/components/responses/InvalidApiKey'
         default:
           $ref: '#/components/responses/Error'
 
@@ -253,6 +271,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/Error'
 
@@ -324,6 +344,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/Error'
 
@@ -363,6 +385,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/Error'
 
@@ -396,6 +420,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/Error'
 
@@ -408,6 +434,8 @@ paths:
         Only starts or stops listening (#31). The audio itself seems to travel over a websocket
         that nobody has documented, so this call is not enough to implement voice control.
         Headers were not given; the same authentication as the other commands is assumed.
+
+        Out of scope for this version: the client in this repository does not implement it.
       parameters:
         - name: action
           in: query
@@ -433,6 +461,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/Ok'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/Error'
 
@@ -460,11 +490,35 @@ components:
             $ref: '#/components/schemas/StatusResponse'
           example:
             description: OK
+    InvalidApiKey:
+      description: The `X-Api-Key` header is wrong. Confirmed on a real device.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/StatusResponse'
+          example:
+            description: Request unauthorized, contains invalid api key
+    Forbidden:
+      description: |
+        The client token or the API key is wrong. Confirmed on a real device. Both cases return the
+        same status, so only `description` tells them apart. For an invalid client token, pair again.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/StatusResponse'
+          examples:
+            invalidClientToken:
+              summary: Wrong client token
+              value:
+                description: Request unauthorized, contains invalid client token
+            invalidApiKey:
+              summary: Wrong API key
+              value:
+                description: Request unauthorized, contains invalid api key
     Error:
       description: |
-        Request rejected. Status codes were not reported. Known cases are bad arguments, which
-        also covers a missing JSON `Content-Type` (#3, #9), and an authentication error for a
-        wrong token, whose body was not quoted (#3).
+        Request rejected for another reason. Status codes have not been captured. The known case is
+        bad arguments, which also covers a missing JSON `Content-Type` (#3, #9).
       content:
         application/json:
           schema:
@@ -500,7 +554,7 @@ components:
           type: string
           description: |
             Client token, despite the field name. Send it as `X-Client-Token` on all later
-            commands. Treat it as a secret.
+            commands. Treat it as a secret. Empty if the PIN was wrong.
     RemoteAction:
       type: string
       enum:

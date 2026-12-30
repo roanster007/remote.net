@@ -8,6 +8,12 @@ local.properties
 
 # Log/OS Files
 *.log
+.DS_Store
+Thumbs.db
+
+# Compiled classes and IntelliJ build output
+*.class
+/out/
 
 # Android Studio generated files and folders
 captures/
@@ -20,19 +26,15 @@ output-metadata.json
 # IntelliJ
 *.iml
 .idea/
-misc.xml
-deploymentTargetDropDown.xml
-render.experimental.xml
 
-# Keystore files
+# Signing keys and their passwords
 *.jks
 *.keystore
+*.p12
+keystore.properties
 
 # Google Services (e.g. APIs or Firebase)
 google-services.json
 
 # Android Profiling
 *.hprof
-
-# claude files
-.claude/
