@@ -22,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import remote.RemoteButton
 import remote.volume.NoVolumeDeviceException
+import remote.volume.VolumeControl
 
 class TvConnectionTest {
     /** Accepts [pin] and, by default, answers everything else with "OK". */
@@ -70,18 +71,25 @@ class TvConnectionTest {
     private val tv = FakeTv()
     private val store = FakeStore()
     private val volumeChanges = mutableListOf<Int>()
+    private var muteToggles = 0
     private var volumeFailure: IOException? = null
+    private val volume = object : VolumeControl {
+        override fun change(steps: Int) {
+            volumeChanges += steps
+            volumeFailure?.let { throw it }
+        }
+
+        override fun toggleMute() {
+            muteToggles++
+            volumeFailure?.let { throw it }
+        }
+    }
 
     private fun connection(
         store: TokenStore = this.store,
         io: CoroutineContext = EmptyCoroutineContext,
         findTv: () -> FireTvClient? = { FireTvClient("192.168.1.40", null, tv) },
-    ) = TvConnection(CoroutineScope(Dispatchers.Unconfined), io, store, ::changeVolume, findTv)
-
-    private fun changeVolume(steps: Int) {
-        volumeChanges += steps
-        volumeFailure?.let { throw it }
-    }
+    ) = TvConnection(CoroutineScope(Dispatchers.Unconfined), io, store, volume, findTv)
 
     @Test
     fun `stored token is used after waking the TV, without pairing`() {
@@ -373,6 +381,39 @@ class TvConnectionTest {
         assertEquals(listOf(1, -1), volumeChanges)
         assertTrue(tv.calls.isEmpty())
         assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `mute waits for the volume press before it, and is not sent to the Fire TV`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        connection.changeVolume(1)
+        connection.toggleMute()
+        io.runNext()
+        assertEquals(listOf(1), volumeChanges)
+        assertEquals(0, muteToggles)
+        io.runNext()
+
+        assertEquals(1, muteToggles)
+        assertTrue(tv.calls.isEmpty())
+        assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `a failed mute is shown and not repeated`() {
+        val connection = connected()
+        volumeFailure = IOException("refused")
+        connection.toggleMute()
+
+        assertEquals(1, muteToggles)
+        assertEquals(Problem.VOLUME, problemIn(connection))
+    }
+
+    @Test
+    fun `mute does nothing unless connected`() {
+        connection().toggleMute()
+
+        assertEquals(0, muteToggles)
     }
 
     @Test

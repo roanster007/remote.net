@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
             cancel = connection::cancel,
             press = connection::press,
             changeVolume = connection::changeVolume,
+            toggleMute = connection::toggleMute,
             launchApp = connection::launchApp,
             openKeyboard = connection::openKeyboard,
             sendText = connection::sendText,

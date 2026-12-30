@@ -54,6 +54,7 @@ fun RemoteScreen(
     onLaunch: (FireTvApp) -> Unit,
     onPress: (RemoteButton) -> Unit,
     onChangeVolume: (Int) -> Unit,
+    onToggleMute: () -> Unit,
     onOpenKeyboard: () -> Unit,
     onPairAgain: () -> Unit,
 ) {
@@ -62,7 +63,7 @@ fun RemoteScreen(
         Column {
             AppTiles(onLaunch)
             ProblemMessage(problem)
-            RemoteKeys(onPress, onChangeVolume, onOpenKeyboard, onPairAgain)
+            RemoteKeys(onPress, onChangeVolume, onToggleMute, onOpenKeyboard, onPairAgain)
         }
     }
 }
@@ -85,6 +86,7 @@ private fun ProblemMessage(problem: Problem?) = Text(
 private fun RemoteKeys(
     onPress: (RemoteButton) -> Unit,
     onChangeVolume: (Int) -> Unit,
+    onToggleMute: () -> Unit,
     onOpenKeyboard: () -> Unit,
     onPairAgain: () -> Unit,
 ) {
@@ -96,7 +98,10 @@ private fun RemoteKeys(
         KeyRow {
             RoundKey(R.drawable.ic_sleep, R.string.key_sleep) { onPress(RemoteButton.SLEEP) }
             VolumeKey(onUp = { onChangeVolume(1) }, onDown = { onChangeVolume(-1) })
-            RoundKey(R.drawable.ic_keyboard, R.string.key_keyboard, onOpenKeyboard)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoundKey(R.drawable.ic_keyboard, R.string.key_keyboard, onOpenKeyboard)
+                RoundKey(R.drawable.ic_mute, R.string.key_mute, onToggleMute)
+            }
         }
         DirectionPad(onPress)
         KeyRow {

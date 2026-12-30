@@ -35,6 +35,7 @@
     <string name="key_menu">Menu</string>
     <string name="key_sleep">Sleep</string>
     <string name="key_keyboard">Keyboard</string>
+    <string name="key_mute">Mute or unmute</string>
     <string name="key_volume_down">Volume down</string>
     <string name="key_volume_up">Volume up</string>
     <string name="key_rewind">Rewind</string>

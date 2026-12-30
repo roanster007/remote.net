@@ -2,8 +2,8 @@ package remote.volume
 
 import java.io.IOException
 
-/** Changes the volume of the TV, whatever its brand. */
-fun interface VolumeControl {
+/** Changes the volume of the TV and mutes it, whatever its brand. */
+interface VolumeControl {
     /**
      * Raises the volume by [steps], or lowers it if negative. Blocks.
      *
@@ -12,6 +12,10 @@ fun interface VolumeControl {
      */
     @Throws(IOException::class)
     fun change(steps: Int)
+
+    /** Mutes the TV, or unmutes it if it is muted. Blocks, and throws the same errors as [change]. */
+    @Throws(IOException::class)
+    fun toggleMute()
 }
 
 /** Nothing on this network offers volume control. */

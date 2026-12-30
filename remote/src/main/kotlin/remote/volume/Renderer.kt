@@ -15,6 +15,19 @@ class Renderer internal constructor(private val controlUrl: URI) {
         call("SetVolume", "<DesiredVolume>$volume</DesiredVolume>")
     }
 
+    fun isMuted(): Boolean {
+        // UPnP allows all of these for a boolean.
+        return when (CURRENT_MUTE.find(call("GetMute"))?.groupValues?.get(1)?.lowercase()) {
+            "1", "true", "yes" -> true
+            "0", "false", "no" -> false
+            else -> throw IOException("No mute state in the reply from ${controlUrl.authority}")
+        }
+    }
+
+    fun setMuted(muted: Boolean) {
+        call("SetMute", "<DesiredMute>${if (muted) 1 else 0}</DesiredMute>")
+    }
+
     private fun call(action: String, arguments: String = ""): String = http(
         controlUrl,
         headers = mapOf(
@@ -32,5 +45,6 @@ class Renderer internal constructor(private val controlUrl: URI) {
     private companion object {
         const val SERVICE = "urn:schemas-upnp-org:service:RenderingControl:1"
         val CURRENT_VOLUME = Regex("""<CurrentVolume[^>]*>\s*(\d+)\s*</CurrentVolume>""")
+        val CURRENT_MUTE = Regex("""<CurrentMute[^>]*>\s*(\w+)\s*</CurrentMute>""")
     }
 }

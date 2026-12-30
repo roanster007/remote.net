@@ -8,8 +8,10 @@ import java.net.URI
 /** A TV on loopback that answers like the Sony TV this was built for, including its relative control URL. */
 internal class FakeRenderer(var volume: Int = 7, controlService: String = "RenderingControl") : AutoCloseable {
     val actions = mutableListOf<String>()
+    var muted = false
     var status = 200
     var failSet = false
+    var muteReply: (Boolean) -> String = { "<CurrentMute>${if (it) 1 else 0}</CurrentMute>" }
     var volumeReply: (Int) -> String = { "<CurrentVolume>$it</CurrentVolume>" }
 
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
@@ -27,7 +29,10 @@ internal class FakeRenderer(var volume: Int = 7, controlService: String = "Rende
             if (action == "SetVolume" && status == 200 && !failSet) {
                 volume = Regex("<DesiredVolume>(\\d+)<").find(body)!!.groupValues[1].toInt()
             }
-            volumeReply(volume)
+            if (action == "SetMute" && status == 200 && !failSet) {
+                muted = Regex("<DesiredMute>([01])<").find(body)!!.groupValues[1] == "1"
+            }
+            if (action.endsWith("Mute")) muteReply(muted) else volumeReply(volume)
         }
         server.start()
     }
@@ -36,7 +41,7 @@ internal class FakeRenderer(var volume: Int = 7, controlService: String = "Rende
         server.createContext(path) { exchange ->
             val body = exchange.requestBody.readBytes().decodeToString()
             val reply = answer(exchange.requestHeaders.getFirst("SOAPACTION").orEmpty() to body).toByteArray()
-            val setting = "#SetVolume" in exchange.requestHeaders.getFirst("SOAPACTION").orEmpty()
+            val setting = "#Set" in exchange.requestHeaders.getFirst("SOAPACTION").orEmpty()
             exchange.sendResponseHeaders(if (failSet && setting) 500 else status, reply.size.toLong())
             exchange.responseBody.use { it.write(reply) }
         }

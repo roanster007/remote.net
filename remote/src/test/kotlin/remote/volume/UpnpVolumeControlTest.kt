@@ -94,6 +94,50 @@ class UpnpVolumeControlTest {
     }
 
     @Test
+    fun `mute toggles what the TV reports and leaves the volume alone`() {
+        control.toggleMute()
+        assertEquals(true, tv.muted)
+        control.toggleMute()
+        assertEquals(false, tv.muted)
+        // Muted with the TV's own remote.
+        tv.muted = true
+        control.toggleMute()
+
+        assertEquals(false, tv.muted)
+        assertEquals(7, tv.volume)
+        assertEquals(listOf("GetMute", "SetMute"), tv.actions.distinct())
+        assertEquals(1, searches)
+    }
+
+    @Test
+    fun `mute understands every UPnP boolean`() {
+        for ((reply, muted) in listOf("true" to true, "YES" to true, "false" to false, "no" to false)) {
+            tv.muteReply = { "<CurrentMute>$reply</CurrentMute>" }
+            assertEquals(muted, tv.renderer.isMuted())
+        }
+    }
+
+    @Test
+    fun `a mute that fails is not sent again, and the next press searches again`() {
+        tv.failSet = true
+        assertThrows(IOException::class.java) { control.toggleMute() }
+        assertEquals(listOf("GetMute", "SetMute"), tv.actions)
+        tv.failSet = false
+        control.toggleMute()
+
+        assertEquals(true, tv.muted)
+        assertEquals(2, searches)
+    }
+
+    @Test
+    fun `a reply without a mute state is an error and sets nothing`() {
+        tv.muteReply = { "<CurrentMute></CurrentMute>" }
+        assertThrows(IOException::class.java) { control.toggleMute() }
+
+        assertEquals(listOf("GetMute"), tv.actions)
+    }
+
+    @Test
     fun `a TV that is off is an error`() {
         tv.close()
         assertThrows(IOException::class.java) { control.change(1) }

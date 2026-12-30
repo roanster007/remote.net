@@ -126,12 +126,17 @@ class TvConnection(
     }
 
     /** Raises the volume by [steps], or lowers it if negative. Like other presses, a failed one is not repeated. */
-    fun changeVolume(steps: Int) {
+    fun changeVolume(steps: Int) = sendVolume { it.change(steps) }
+
+    fun toggleMute() = sendVolume { it.toggleMute() }
+
+    /** Runs volume and mute presses one at a time, in order. */
+    private fun sendVolume(command: (VolumeControl) -> Unit) {
         if (state.value !is ConnectionState.Connected) return
         scope.launch(volumePresses) {
             volumeOrder.withLock {
                 try {
-                    withContext(io) { volume.change(steps) }
+                    withContext(io) { command(volume) }
                     showPressResult(problem = null)
                 } catch (e: IOException) {
                     // Drop the presses still waiting: each could search for seconds and fail as well.
