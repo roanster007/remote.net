@@ -9,6 +9,8 @@ public class HttpRequest(
     public val headers: Map<String, String>,
     /** JSON text, or null to send no body. */
     public val json: String?,
+    /** Whether the connection may be shared with other such requests that closely follow each other. */
+    public val keepAlive: Boolean = false,
 )
 
 public class HttpResponse(public val status: Int, public val body: String)

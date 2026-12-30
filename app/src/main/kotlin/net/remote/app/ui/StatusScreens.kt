@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,13 +26,6 @@ fun DisconnectedScreen(problem: Problem?, onConnect: () -> Unit) = CenteredColum
     Button(onClick = onConnect) { Text(stringResource(R.string.pair_or_connect)) }
 }
 
-/** Placeholder until the remote itself is built. */
-@Composable
-fun ConnectedScreen(onPairAgain: () -> Unit) = CenteredColumn {
-    Text(stringResource(R.string.connected), style = MaterialTheme.typography.headlineSmall)
-    TextButton(onClick = onPairAgain) { Text(stringResource(R.string.pair_again)) }
-}
-
 /** Centres its content, and scrolls when the keyboard or a small screen leaves too little room. */
 @Composable
 internal fun CenteredColumn(content: @Composable ColumnScope.() -> Unit) = Column(
@@ -43,7 +35,7 @@ internal fun CenteredColumn(content: @Composable ColumnScope.() -> Unit) = Colum
     content = content,
 )
 
-private val Problem.message: Int
+internal val Problem.message: Int
     get() = when (this) {
         Problem.NO_PERMISSION -> R.string.problem_no_permission
         Problem.NO_TV_FOUND -> R.string.problem_no_tv_found

@@ -8,7 +8,8 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":remote"))
+    // api, because RemoteButton is part of this module's own API.
+    api(project(":remote"))
     implementation(libs.serialization.json)
 
     testImplementation(libs.junit)

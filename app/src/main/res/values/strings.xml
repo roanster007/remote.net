@@ -2,7 +2,6 @@
     <string name="app_name">remote.net</string>
 
     <string name="connecting">Connecting to your Fire TV</string>
-    <string name="connected">Connected to your Fire TV</string>
     <string name="not_connected">Not connected</string>
     <string name="pair_or_connect">Pair/Connect</string>
     <string name="pair_again">Pair again</string>
@@ -23,4 +22,17 @@
     <string name="problem_unreachable">Couldn’t reach your Fire TV. Check that it’s on, then try again.</string>
     <string name="problem_rejected">Your Fire TV refused the request. Try again.</string>
     <string name="problem_other">Something went wrong. Check your WiFi, then try again.</string>
+
+    <string name="key_up">Up</string>
+    <string name="key_down">Down</string>
+    <string name="key_left">Left</string>
+    <string name="key_right">Right</string>
+    <string name="key_select">OK</string>
+    <string name="key_back">Back</string>
+    <string name="key_home">Home</string>
+    <string name="key_menu">Menu</string>
+    <string name="key_sleep">Sleep</string>
+    <string name="key_rewind">Rewind</string>
+    <string name="key_play_pause">Play or pause</string>
+    <string name="key_fast_forward">Fast forward</string>
 </resources>

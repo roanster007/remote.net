@@ -15,20 +15,17 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import kotlin.concurrent.thread
+import kotlin.io.path.createTempDirectory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 /** Runs the real HTTP client against servers on loopback. */
 class UrlConnectionTransportTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val loopback: InetAddress = InetAddress.getLoopbackAddress()
     private val transport = UrlConnectionTransport(connectTimeoutMs = 1_000, readTimeoutMs = 300)
     private val cleanup = mutableListOf<() -> Unit>()
@@ -57,6 +54,98 @@ class UrlConnectionTransportTest {
     }
 
     private fun httpServer() = HttpServer.create(InetSocketAddress(loopback, 0), 0)
+
+    private fun httpsServer() = HttpsServer.create(InetSocketAddress(loopback, 0), 0)
+        .apply { httpsConfigurator = HttpsConfigurator(tvCertificate) }
+
+    /**
+     * Sends requests to a fake TV and records which connection each arrived on. The TV answers with
+     * [status], or drops the connection without answering if that is null.
+     */
+    private inner class ConnectionLog {
+        var time = 1_000_000L
+        var status: Int? = 200
+        val connections = mutableListOf<Int>()
+        private val transport = UrlConnectionTransport(1_000, 300) { time }
+        private val server = httpsServer()
+
+        init {
+            server.createContext("/") { exchange ->
+                // The client's port number is different for each connection.
+                connections += exchange.remoteAddress.port
+                status?.let { exchange.sendResponseHeaders(it, -1) }
+                exchange.close()
+            }
+            server.start()
+            cleanup += { server.stop(0) }
+        }
+
+        fun send(keepAlive: Boolean = true) = transport.post(
+            HttpRequest("https://127.0.0.1:${server.address.port}/x", emptyMap(), json = null, keepAlive),
+        )
+    }
+
+    @Test
+    fun `requests within 3 seconds share a connection, even after an error status`() {
+        val log = ConnectionLog()
+        log.send()
+        log.time += 2_999
+        log.status = 403
+        log.send()
+        log.time += 2_999
+        log.send()
+
+        assertEquals(3, log.connections.size)
+        assertEquals(1, log.connections.distinct().size)
+    }
+
+    @Test
+    fun `a request after 3 idle seconds opens a new connection, which is then shared`() {
+        val log = ConnectionLog()
+        log.send()
+        log.time += 3_000
+        log.send()
+        log.send()
+
+        assertNotEquals(log.connections[0], log.connections[1])
+        assertEquals(log.connections[1], log.connections[2])
+    }
+
+    @Test
+    fun `a clock set back opens a new connection`() {
+        val log = ConnectionLog()
+        log.send()
+        log.time -= 60_000
+        log.send()
+
+        assertEquals(2, log.connections.distinct().size)
+    }
+
+    @Test
+    fun `requests without keepAlive never share, even with an open connection`() {
+        val log = ConnectionLog()
+        log.send()
+        log.send(keepAlive = false)
+        log.send(keepAlive = false)
+
+        assertEquals(3, log.connections.distinct().size)
+    }
+
+    @Test
+    fun `a shared connection that drops is not used again, and its request is not resent`() {
+        val log = ConnectionLog()
+        log.send()
+        log.status = null
+        val error = assertThrows(IOException::class.java) { log.send() }
+        assertFalse(error is FireTvUnreachableException)
+        assertEquals(2, log.connections.size)
+        assertEquals(log.connections[0], log.connections[1])
+
+        log.status = 200
+        log.send()
+        assertEquals(3, log.connections.size)
+        assertNotEquals(log.connections[1], log.connections[2])
+    }
 
     private fun request(port: Int, json: String? = null, scheme: String = "http") =
         HttpRequest("$scheme://127.0.0.1:$port/x", mapOf("X-Api-Key" to "key"), json)
@@ -102,8 +191,7 @@ class UrlConnectionTransportTest {
     @Test
     fun `accepts the TV's self-signed certificate without changing global HTTPS`() {
         val defaultFactory = javax.net.ssl.HttpsURLConnection.getDefaultSSLSocketFactory()
-        val server = HttpsServer.create(InetSocketAddress(loopback, 0), 0)
-        server.httpsConfigurator = HttpsConfigurator(selfSignedContext())
+        val server = httpsServer()
         serve(server, 200, "secure")
 
         assertEquals("secure", transport.post(request(server.address.port, scheme = "https")).body)
@@ -159,19 +247,26 @@ class UrlConnectionTransportTest {
         return server
     }
 
-    /** The JDK has no public API for creating certificates, so use its keytool. */
-    private fun selfSignedContext(): SSLContext {
-        val file = File(folder.root, "tv.p12")
-        val exit = ProcessBuilder(
-            File(System.getProperty("java.home"), "bin/keytool").path, "-genkeypair", "-alias", "tv",
-            "-keyalg", "EC", "-dname", "CN=not-the-host", "-storetype", "PKCS12",
-            "-keystore", file.path, "-storepass", "password",
-        ).redirectErrorStream(true).redirectOutput(File(folder.root, "keytool.log")).start().waitFor()
-        assertEquals(0, exit)
-        val password = "password".toCharArray()
-        val keys = KeyStore.getInstance("PKCS12").apply { file.inputStream().use { load(it, password) } }
-        val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-            .apply { init(keys, password) }.keyManagers
-        return SSLContext.getInstance("TLS").apply { init(managers, null, null) }
+    private companion object {
+        /** Self-signed. The JDK has no public API for creating certificates, so this uses its keytool. */
+        val tvCertificate: SSLContext by lazy {
+            val folder = createTempDirectory("tv-certificate").toFile()
+            try {
+                val file = File(folder, "tv.p12")
+                val exit = ProcessBuilder(
+                    File(System.getProperty("java.home"), "bin/keytool").path, "-genkeypair", "-alias", "tv",
+                    "-keyalg", "EC", "-dname", "CN=not-the-host", "-storetype", "PKCS12",
+                    "-keystore", file.path, "-storepass", "password",
+                ).redirectErrorStream(true).redirectOutput(File(folder, "keytool.log")).start().waitFor()
+                assertEquals(0, exit)
+                val password = "password".toCharArray()
+                val keys = KeyStore.getInstance("PKCS12").apply { file.inputStream().use { load(it, password) } }
+                val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+                    .apply { init(keys, password) }.keyManagers
+                SSLContext.getInstance("TLS").apply { init(managers, null, null) }
+            } finally {
+                folder.deleteRecursively()
+            }
+        }
     }
 }

@@ -9,13 +9,15 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import net.remote.app.connection.ConnectionState
+import remote.RemoteButton
 
-/** What the user can do on the connection screens. */
+/** What the user can do on each screen. */
 class ConnectionActions(
     val connect: () -> Unit,
     val requestPin: () -> Unit,
     val submitPin: (String) -> Unit,
     val cancel: () -> Unit,
+    val press: (RemoteButton) -> Unit,
 )
 
 /** Shows the screen for [state]. */
@@ -33,7 +35,11 @@ fun RemoteApp(state: ConnectionState, actions: ConnectionActions) {
                         actions = actions,
                     )
                     ConnectionState.WrongPin -> PairingScreen(verifying = false, wrongPin = true, actions = actions)
-                    is ConnectionState.Connected -> ConnectedScreen(onPairAgain = actions.requestPin)
+                    is ConnectionState.Connected -> RemoteScreen(
+                        problem = state.problem,
+                        onPress = actions.press,
+                        onPairAgain = actions.requestPin,
+                    )
                 }
             }
         }

@@ -26,6 +26,7 @@ class FireTvClientTest {
         assertEquals(wakeUrl, request.url)
         assertNull(request.json)
         assertEquals(setOf("User-Agent"), request.headers.keys)
+        assertFalse(request.keepAlive)
     }
 
     @Test

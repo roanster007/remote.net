@@ -18,6 +18,7 @@ class PairingApiTest {
         assertEquals(json, request.json)
         assertEquals("0987654321", request.headers["X-Api-Key"])
         assertFalse("X-Client-Token" in request.headers)
+        assertFalse(request.keepAlive)
     }
 
     @Test

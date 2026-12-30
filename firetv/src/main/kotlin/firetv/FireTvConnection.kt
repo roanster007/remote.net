@@ -21,11 +21,14 @@ internal class FireTvConnection(
     /** Sends a command that needs pairing and answers "OK". */
     fun command(path: String, json: String? = null) {
         val token = checkNotNull(clientToken) { "Pair with the Fire TV first" }
-        expectOk(send(path, json, mapOf("X-Client-Token" to token)))
+        expectOk(send(path, json, mapOf("X-Client-Token" to token), keepAlive = true))
     }
 
-    /** Sends a request that works before pairing. */
-    fun unpaired(path: String, json: String): HttpResponse = send(path, json, emptyMap())
+    /**
+     * Sends a request that works before pairing. It does not share a connection: the user takes longer to
+     * type a PIN than the TV keeps one open.
+     */
+    fun unpaired(path: String, json: String): HttpResponse = send(path, json, emptyMap(), keepAlive = false)
 
     fun expectOk(response: HttpResponse) {
         if (readDescription(response.body) != "OK") throw rejected(response)
@@ -43,9 +46,14 @@ internal class FireTvConnection(
         }
     }
 
-    private fun send(path: String, json: String?, extraHeaders: Map<String, String>): HttpResponse {
+    private fun send(
+        path: String,
+        json: String?,
+        extraHeaders: Map<String, String>,
+        keepAlive: Boolean,
+    ): HttpResponse {
         val headers = mapOf("X-Api-Key" to API_KEY, USER_AGENT) + extraHeaders
-        val response = postWakingIfNeeded(HttpRequest("https://$host:$API_PORT$path", headers, json))
+        val response = postWakingIfNeeded(HttpRequest("https://$host:$API_PORT$path", headers, json, keepAlive))
         if (response.status !in 200..299) throw rejected(response)
         return response
     }

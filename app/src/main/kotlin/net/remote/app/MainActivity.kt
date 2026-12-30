@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
             requestPin = connection::requestPin,
             submitPin = connection::submitPin,
             cancel = connection::cancel,
+            press = connection::press,
         )
         setContent {
             val state by connection.state.collectAsState()

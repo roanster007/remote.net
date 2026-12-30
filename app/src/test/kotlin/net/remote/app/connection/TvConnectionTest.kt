@@ -8,6 +8,7 @@ import firetv.transport.HttpRequest
 import firetv.transport.HttpResponse
 import firetv.transport.HttpTransport
 import java.io.IOException
+import java.net.SocketTimeoutException
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -18,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import remote.RemoteButton
 
 class TvConnectionTest {
     /** Accepts [pin] and, by default, answers everything else with "OK". */
@@ -27,10 +29,14 @@ class TvConnectionTest {
         var failure: IOException? = null
         var status = 200
 
+        /** Results for the next button presses, before going back to "OK". */
+        val pressResults = ArrayDeque<() -> HttpResponse>()
+
         override fun post(request: HttpRequest): HttpResponse {
             calls += request.url.substringAfterLast('/')
             lastToken = request.headers["X-Client-Token"]
             failure?.let { throw it }
+            if ("action=" in request.url) pressResults.removeFirstOrNull()?.let { return it() }
             val description = when {
                 !request.url.endsWith("/pin/verify") -> "OK"
                 request.json.orEmpty().contains(pin) -> "NEW"
@@ -53,6 +59,7 @@ class TvConnectionTest {
         override fun dispatch(context: CoroutineContext, block: Runnable) {
             tasks += block
         }
+        val isIdle get() = tasks.isEmpty()
         fun runNext() = tasks.removeFirst().run()
     }
 
@@ -189,6 +196,141 @@ class TvConnectionTest {
         io.runNext()
 
         assertEquals(ConnectionState.Disconnected(), connection.state.value)
+    }
+
+    private val timeout = { throw SocketTimeoutException("Read timed out") }
+    private val badResponse = { HttpResponse(200, "") }
+    private val invalidToken = {
+        HttpResponse(403, """{"description":"Request unauthorized, contains invalid client token"}""")
+    }
+
+    /** Returns a connected remote, with the calls made while connecting forgotten. */
+    private fun connected(io: CoroutineContext = EmptyCoroutineContext): TvConnection {
+        store.token = "OLD"
+        val connection = connection(io = io)
+        connection.connect()
+        (io as? ManualDispatcher)?.runNext()
+        tv.calls.clear()
+        return connection
+    }
+
+    private fun problemIn(connection: TvConnection) = (connection.state.value as ConnectionState.Connected).problem
+
+    @Test
+    fun `pressing a button sends its command with the stored token`() {
+        val connection = connected()
+        connection.press(RemoteButton.HOME)
+
+        assertEquals(listOf("FireTV?action=home"), tv.calls)
+        assertEquals("OLD", tv.lastToken)
+        assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `a press that fails is shown and never sent again`() {
+        for ((result, problem) in listOf(timeout to Problem.OTHER, badResponse to Problem.REJECTED)) {
+            val connection = connected()
+            tv.pressResults += result
+            connection.press(RemoteButton.LEFT)
+
+            assertEquals(listOf("FireTV?action=dpad_left"), tv.calls)
+            assertEquals(problem, problemIn(connection))
+        }
+    }
+
+    @Test
+    fun `the next press that works clears the problem`() {
+        val connection = connected()
+        tv.pressResults += timeout
+        connection.press(RemoteButton.HOME)
+        connection.press(RemoteButton.HOME)
+
+        assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `a sleeping TV is woken and gets the press it never received`() {
+        val connection = connected()
+        tv.pressResults += { throw FireTvUnreachableException("asleep") }
+        connection.press(RemoteButton.LEFT)
+
+        assertEquals(listOf("FireTV?action=dpad_left", "FireTVRemote", "FireTV?action=dpad_left"), tv.calls)
+        assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `an unreachable TV is not woken a second time`() {
+        val connection = connected()
+        tv.failure = FireTvUnreachableException("off")
+        connection.press(RemoteButton.HOME)
+
+        assertEquals(listOf("FireTV?action=home", "FireTVRemote"), tv.calls)
+        assertEquals(Problem.UNREACHABLE, problemIn(connection))
+    }
+
+    @Test
+    fun `an invalid token starts pairing, and the new token replaces the old one`() {
+        val connection = connected()
+        tv.pressResults += invalidToken
+        connection.press(RemoteButton.HOME)
+        assertEquals(ConnectionState.EnterPin(), connection.state.value)
+        assertEquals(listOf("FireTV?action=home", "display"), tv.calls)
+
+        connection.submitPin("1234")
+        assertEquals("NEW", store.token)
+        connection.press(RemoteButton.HOME)
+        assertEquals("NEW", tv.lastToken)
+    }
+
+    @Test
+    fun `quick presses are sent one at a time and in order`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        connection.press(RemoteButton.UP)
+        connection.press(RemoteButton.SELECT)
+        io.runNext()
+        assertEquals(listOf("FireTV?action=dpad_up"), tv.calls)
+        io.runNext()
+
+        assertEquals(listOf("FireTV?action=dpad_up", "FireTV?action=select"), tv.calls)
+    }
+
+    @Test
+    fun `presses waiting behind a failed one are dropped`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        connection.press(RemoteButton.UP)
+        connection.press(RemoteButton.SELECT)
+        tv.pressResults += timeout
+        io.runNext()
+
+        assertTrue(io.isIdle)
+        assertEquals(Problem.OTHER, problemIn(connection))
+        connection.press(RemoteButton.HOME)
+        io.runNext()
+        assertEquals("FireTV?action=home", tv.calls.last())
+        assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `a slow press cannot undo starting to pair again`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        connection.press(RemoteButton.HOME)
+        connection.requestPin()
+        io.runNext()
+        assertEquals(ConnectionState.Connecting, connection.state.value)
+        io.runNext()
+
+        assertEquals(ConnectionState.EnterPin(), connection.state.value)
+    }
+
+    @Test
+    fun `buttons do nothing unless connected`() {
+        val connection = connection()
+        connection.press(RemoteButton.HOME)
+
+        assertTrue(tv.calls.isEmpty())
     }
 
     @Test
