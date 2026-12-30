@@ -23,6 +23,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import remote.RemoteButton
+import remote.volume.NoVolumeDeviceException
+import remote.volume.VolumeControl
 
 /**
  * Finds the TV, wakes it, pairs with it if there is no stored token, and sends commands to it.
@@ -33,6 +35,7 @@ class TvConnection(
     private val scope: CoroutineScope,
     private val io: CoroutineContext,
     private val store: TokenStore,
+    private val volume: VolumeControl,
     private val findTv: () -> FireTvClient?,
 ) {
     private val mutableState = MutableStateFlow<ConnectionState>(ConnectionState.Connecting)
@@ -46,6 +49,10 @@ class TvConnection(
 
     private val presses = SupervisorJob(scope.coroutineContext[Job])
     private val pressOrder = Mutex()
+
+    // Apart from the other presses: volume goes to another device, and searching for it must not hold those up.
+    private val volumePresses = SupervisorJob(scope.coroutineContext[Job])
+    private val volumeOrder = Mutex()
 
     /** Wakes the TV and connects with the stored token, or starts pairing if there is none. */
     fun connect() {
@@ -118,6 +125,28 @@ class TvConnection(
         }
     }
 
+    /** Raises the volume by [steps], or lowers it if negative. Like other presses, a failed one is not repeated. */
+    fun changeVolume(steps: Int) {
+        if (state.value !is ConnectionState.Connected) return
+        scope.launch(volumePresses) {
+            volumeOrder.withLock {
+                try {
+                    withContext(io) { volume.change(steps) }
+                    showPressResult(problem = null)
+                } catch (e: IOException) {
+                    // Drop the presses still waiting: each could search for seconds and fail as well.
+                    volumePresses.cancelChildren()
+                    showPressResult(if (e is NoVolumeDeviceException) Problem.NO_VOLUME_DEVICE else Problem.VOLUME)
+                }
+            }
+        }
+    }
+
+    private fun dropWaitingPresses() {
+        presses.cancelChildren()
+        volumePresses.cancelChildren()
+    }
+
     /** Only on the remote itself: a late result must not close the keyboard. */
     private fun showPressResult(problem: Problem?) {
         (state.value as? ConnectionState.Connected)?.let { mutableState.value = it.copy(problem = problem) }
@@ -166,7 +195,7 @@ class TvConnection(
     /** Shows [state] now, ignoring the result of whatever is still running. */
     private fun show(state: ConnectionState) {
         job?.cancel()
-        presses.cancelChildren()
+        dropWaitingPresses()
         mutableState.value = state
     }
 
@@ -181,7 +210,7 @@ class TvConnection(
      */
     private fun run(during: ConnectionState, action: () -> ConnectionState) {
         job?.cancel()
-        presses.cancelChildren()
+        dropWaitingPresses()
         mutableState.value = during
         job = scope.launch {
             mutableState.value = try {

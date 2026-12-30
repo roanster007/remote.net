@@ -5,6 +5,10 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
 }
 
+dependencies {
+    testImplementation(libs.junit)
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17

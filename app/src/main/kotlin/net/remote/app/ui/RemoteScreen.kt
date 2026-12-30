@@ -53,6 +53,7 @@ fun RemoteScreen(
     problem: Problem?,
     onLaunch: (FireTvApp) -> Unit,
     onPress: (RemoteButton) -> Unit,
+    onChangeVolume: (Int) -> Unit,
     onOpenKeyboard: () -> Unit,
     onPairAgain: () -> Unit,
 ) {
@@ -61,7 +62,7 @@ fun RemoteScreen(
         Column {
             AppTiles(onLaunch)
             ProblemMessage(problem)
-            RemoteKeys(onPress, onOpenKeyboard, onPairAgain)
+            RemoteKeys(onPress, onChangeVolume, onOpenKeyboard, onPairAgain)
         }
     }
 }
@@ -83,6 +84,7 @@ private fun ProblemMessage(problem: Problem?) = Text(
 @Composable
 private fun RemoteKeys(
     onPress: (RemoteButton) -> Unit,
+    onChangeVolume: (Int) -> Unit,
     onOpenKeyboard: () -> Unit,
     onPairAgain: () -> Unit,
 ) {
@@ -93,8 +95,7 @@ private fun RemoteKeys(
     ) {
         KeyRow {
             RoundKey(R.drawable.ic_sleep, R.string.key_sleep) { onPress(RemoteButton.SLEEP) }
-            // TODO: send the volume commands. Until then these do nothing, and do not vibrate as if they had.
-            VolumeKey(onUp = {}, onDown = {})
+            VolumeKey(onUp = { onChangeVolume(1) }, onDown = { onChangeVolume(-1) })
             RoundKey(R.drawable.ic_keyboard, R.string.key_keyboard, onOpenKeyboard)
         }
         DirectionPad(onPress)
@@ -154,7 +155,7 @@ private fun VolumeKey(onUp: () -> Unit, onDown: () -> Unit) =
 
 @Composable
 private fun VolumeHalf(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) =
-    IconButton(onClick = onClick, modifier = Modifier.size(width = 68.dp, height = 66.dp)) {
+    IconButton(onClick = vibrating(onClick), modifier = Modifier.size(width = 68.dp, height = 66.dp)) {
         Icon(
             painterResource(icon),
             contentDescription = stringResource(label),

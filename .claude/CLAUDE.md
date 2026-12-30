@@ -18,6 +18,7 @@ Stack: Kotlin 2.5 (discovery is Java), Gradle 9.9 with AGP 9.5, Jetpack Compose,
 - If the work is incomplete or failing, say so first.
 - Scale to the change: a one-line fix gets a few lines, not every section.
 - Skip this if no code changed.
+- Don't commit any changes after completion of task.
 
 ## Keep current
 - When build, test, or lint commands are added or changed, update the Commands section here.
@@ -27,5 +28,6 @@ Stack: Kotlin 2.5 (discovery is Java), Gradle 9.9 with AGP 9.5, Jetpack Compose,
 Run from the repository root.
 - Build, lint and test: `./gradlew assembleDebug lint test`
 - Fire TV module tests only: `./gradlew :firetv:test`
+- Remote module tests only (volume): `./gradlew :remote:test`
 - Find Fire TVs: `java firetv/src/main/java/firetv/FireTvDiscovery.java [--timeout MS] [--verbose]`
 - Never run `./gradlew installDebug` without checking `adb devices`: the Fire TV may be connected.

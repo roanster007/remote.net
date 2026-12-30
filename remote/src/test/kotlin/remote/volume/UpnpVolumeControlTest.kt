@@ -1,0 +1,101 @@
+package remote.volume
+
+import java.io.IOException
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class UpnpVolumeControlTest {
+    private val tv = FakeRenderer(volume = 7)
+    private var searches = 0
+    private val control = UpnpVolumeControl { searches++; tv.renderer }
+
+    @After
+    fun stop() = tv.close()
+
+    @Test
+    fun `volume goes up and down from what the TV reports, searching only once`() {
+        control.change(1)
+        assertEquals(8, tv.volume)
+        // Changed with the TV's own remote.
+        tv.volume = 20
+        control.change(-1)
+
+        assertEquals(19, tv.volume)
+        assertEquals(listOf("GetVolume", "SetVolume", "GetVolume", "SetVolume"), tv.actions)
+        assertEquals(1, searches)
+    }
+
+    @Test
+    fun `nothing is set beyond either end of the range`() {
+        tv.volume = 100
+        control.change(1)
+        tv.volume = 0
+        control.change(-1)
+
+        assertEquals(listOf("GetVolume", "GetVolume"), tv.actions)
+    }
+
+    @Test
+    fun `no renderer is an error, and the next press searches again`() {
+        val control = UpnpVolumeControl { if (searches++ == 0) null else tv.renderer }
+        assertThrows(NoVolumeDeviceException::class.java) { control.change(1) }
+        control.change(1)
+
+        assertEquals(8, tv.volume)
+    }
+
+    @Test
+    fun `a TV that moved is an error, and the next press finds its new address`() {
+        FakeRenderer(volume = 30).use { moved ->
+            val control = UpnpVolumeControl { if (searches++ == 0) tv.renderer else moved.renderer }
+            control.change(1)
+            tv.close()
+            assertThrows(IOException::class.java) { control.change(1) }
+            assertEquals(1, searches)
+            control.change(1)
+
+            assertEquals(31, moved.volume)
+            assertEquals(2, searches)
+        }
+    }
+
+    @Test
+    fun `a volume that could not be set is not set again, and the next press searches again`() {
+        tv.failSet = true
+        assertThrows(IOException::class.java) { control.change(1) }
+        assertEquals(listOf("GetVolume", "SetVolume"), tv.actions)
+        tv.failSet = false
+        control.change(1)
+
+        assertEquals(8, tv.volume)
+        assertEquals(2, searches)
+    }
+
+    @Test
+    fun `a refusal is an error, and the next press searches again`() {
+        tv.status = 500
+        assertThrows(IOException::class.java) { control.change(1) }
+        assertEquals(7, tv.volume)
+        tv.status = 200
+        control.change(1)
+
+        assertEquals(8, tv.volume)
+        assertEquals(2, searches)
+    }
+
+    @Test
+    fun `a reply without a volume is an error and sets nothing`() {
+        tv.volumeReply = { "<CurrentVolume></CurrentVolume>" }
+        assertThrows(IOException::class.java) { control.change(1) }
+
+        assertEquals(listOf("GetVolume"), tv.actions)
+    }
+
+    @Test
+    fun `a TV that is off is an error`() {
+        tv.close()
+        assertThrows(IOException::class.java) { control.change(1) }
+    }
+}

@@ -21,6 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import remote.RemoteButton
+import remote.volume.NoVolumeDeviceException
 
 class TvConnectionTest {
     /** Accepts [pin] and, by default, answers everything else with "OK". */
@@ -68,12 +69,19 @@ class TvConnectionTest {
 
     private val tv = FakeTv()
     private val store = FakeStore()
+    private val volumeChanges = mutableListOf<Int>()
+    private var volumeFailure: IOException? = null
 
     private fun connection(
         store: TokenStore = this.store,
         io: CoroutineContext = EmptyCoroutineContext,
         findTv: () -> FireTvClient? = { FireTvClient("192.168.1.40", null, tv) },
-    ) = TvConnection(CoroutineScope(Dispatchers.Unconfined), io, store, findTv)
+    ) = TvConnection(CoroutineScope(Dispatchers.Unconfined), io, store, ::changeVolume, findTv)
+
+    private fun changeVolume(steps: Int) {
+        volumeChanges += steps
+        volumeFailure?.let { throw it }
+    }
 
     @Test
     fun `stored token is used after waking the TV, without pairing`() {
@@ -354,6 +362,67 @@ class TvConnectionTest {
 
         assertEquals(listOf("com.netflix.ninja"), tv.calls)
         assertEquals(Problem.OTHER, problemIn(connection))
+    }
+
+    @Test
+    fun `volume presses are sent in order, and not to the Fire TV`() {
+        val connection = connected()
+        connection.changeVolume(1)
+        connection.changeVolume(-1)
+
+        assertEquals(listOf(1, -1), volumeChanges)
+        assertTrue(tv.calls.isEmpty())
+        assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `no volume device is shown as its own problem`() {
+        val connection = connected()
+        volumeFailure = NoVolumeDeviceException()
+        connection.changeVolume(1)
+
+        assertEquals(Problem.NO_VOLUME_DEVICE, problemIn(connection))
+    }
+
+    @Test
+    fun `a failed volume press is shown and drops those waiting, but not other presses`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        volumeFailure = IOException("no renderer")
+        connection.changeVolume(1)
+        connection.changeVolume(1)
+        connection.press(RemoteButton.HOME)
+        io.runNext()
+        assertEquals(listOf(1), volumeChanges)
+        assertEquals(Problem.VOLUME, problemIn(connection))
+        io.runNext()
+
+        assertTrue(io.isIdle)
+        assertEquals(listOf("FireTV?action=home"), tv.calls)
+
+        volumeFailure = null
+        connection.changeVolume(-1)
+        io.runNext()
+        assertEquals(listOf(1, -1), volumeChanges)
+        assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `a slow volume press cannot undo leaving the remote`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        connection.changeVolume(1)
+        connection.cancel()
+        io.runNext()
+
+        assertEquals(ConnectionState.Disconnected(), connection.state.value)
+    }
+
+    @Test
+    fun `volume does nothing unless connected`() {
+        connection().changeVolume(1)
+
+        assertTrue(volumeChanges.isEmpty())
     }
 
     private fun typing(io: CoroutineContext = EmptyCoroutineContext) = connected(io).also { it.openKeyboard() }

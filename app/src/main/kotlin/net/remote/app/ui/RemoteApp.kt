@@ -19,6 +19,8 @@ class ConnectionActions(
     val submitPin: (String) -> Unit,
     val cancel: () -> Unit,
     val press: (RemoteButton) -> Unit,
+    /** Raises the volume by this many steps, or lowers it if negative. */
+    val changeVolume: (Int) -> Unit,
     val launchApp: (FireTvApp) -> Unit,
     val openKeyboard: () -> Unit,
     val sendText: (String) -> Unit,
@@ -45,6 +47,7 @@ fun RemoteApp(state: ConnectionState, actions: ConnectionActions) {
                         problem = state.problem,
                         onLaunch = actions.launchApp,
                         onPress = actions.press,
+                        onChangeVolume = actions.changeVolume,
                         onOpenKeyboard = actions.openKeyboard,
                         onPairAgain = actions.requestPin,
                     )

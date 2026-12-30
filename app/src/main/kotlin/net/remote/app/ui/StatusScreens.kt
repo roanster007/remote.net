@@ -41,5 +41,7 @@ internal val Problem.message: Int
         Problem.NO_TV_FOUND -> R.string.problem_no_tv_found
         Problem.UNREACHABLE -> R.string.problem_unreachable
         Problem.REJECTED -> R.string.problem_rejected
+        Problem.NO_VOLUME_DEVICE -> R.string.problem_no_volume_device
+        Problem.VOLUME -> R.string.problem_volume
         Problem.OTHER -> R.string.problem_other
     }

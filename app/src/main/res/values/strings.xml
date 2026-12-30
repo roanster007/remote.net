@@ -21,6 +21,8 @@
     <string name="problem_no_tv_found">No Fire TV found. Check that it’s on and on the same WiFi as this phone.</string>
     <string name="problem_unreachable">Couldn’t reach your Fire TV. Check that it’s on, then try again.</string>
     <string name="problem_rejected">Your Fire TV refused the request. Try again.</string>
+    <string name="problem_no_volume_device">No volume device found on this network. Check that your TV is on and on the same WiFi as this phone.</string>
+    <string name="problem_volume">Couldn’t change the volume. Check that your TV is on and on the same WiFi as this phone.</string>
     <string name="problem_other">Something went wrong. Check your WiFi, then try again.</string>
 
     <string name="key_up">Up</string>

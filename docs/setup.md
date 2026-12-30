@@ -21,7 +21,7 @@ Gradle needs no install; `./gradlew` downloads the right version.
 | Module | Contents | Depends on |
 |---|---|---|
 | `app/` | Android app: screens and wiring | `remote`, `firetv` |
-| `remote/` | Brand-neutral remote logic | nothing |
+| `remote/` | Brand-neutral remote logic, and volume over UPnP | nothing |
 | `firetv/` | Fire TV API, pairing and discovery | `remote` |
 
 `remote/` and `firetv/` are plain JVM modules, so they can be run and tested without a phone.
@@ -58,6 +58,11 @@ It prints one line per Fire TV: IP address, a tab, then the name. Options:
 - `--verbose`: print every response, and why it was matched or ignored, to stderr.
 
 Exit codes: `0` found, `1` none found, `2` bad usage or network error.
+
+## Remote module tests
+
+`./gradlew :remote:test` covers finding the TV and changing its volume. The tests use fakes on loopback and
+need no TV.
 
 ## Fire TV module tests
 

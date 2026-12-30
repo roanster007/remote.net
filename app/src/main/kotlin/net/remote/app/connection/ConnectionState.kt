@@ -31,4 +31,4 @@ sealed interface ConnectionState {
     ) : ConnectionState
 }
 
-enum class Problem { NO_PERMISSION, NO_TV_FOUND, UNREACHABLE, REJECTED, OTHER }
+enum class Problem { NO_PERMISSION, NO_TV_FOUND, UNREACHABLE, REJECTED, NO_VOLUME_DEVICE, VOLUME, OTHER }
