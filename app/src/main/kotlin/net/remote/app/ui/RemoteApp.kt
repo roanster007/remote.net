@@ -8,6 +8,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import firetv.api.FireTvApp
 import net.remote.app.connection.ConnectionState
 import remote.RemoteButton
 
@@ -18,6 +19,7 @@ class ConnectionActions(
     val submitPin: (String) -> Unit,
     val cancel: () -> Unit,
     val press: (RemoteButton) -> Unit,
+    val launchApp: (FireTvApp) -> Unit,
     val openKeyboard: () -> Unit,
     val sendText: (String) -> Unit,
     /** Goes to the previous screen, or leaves the app if there is none. */
@@ -41,6 +43,7 @@ fun RemoteApp(state: ConnectionState, actions: ConnectionActions) {
                     ConnectionState.WrongPin -> PairingScreen(verifying = false, wrongPin = true, actions = actions)
                     is ConnectionState.Connected -> RemoteScreen(
                         problem = state.problem,
+                        onLaunch = actions.launchApp,
                         onPress = actions.press,
                         onOpenKeyboard = actions.openKeyboard,
                         onPairAgain = actions.requestPin,

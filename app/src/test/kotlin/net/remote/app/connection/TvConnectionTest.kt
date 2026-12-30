@@ -2,6 +2,7 @@ package net.remote.app.connection
 
 import firetv.FireTvClient
 import firetv.FireTvUnreachableException
+import firetv.api.FireTvApp
 import firetv.api.RemoteAction
 import firetv.token.TokenStore
 import firetv.transport.HttpRequest
@@ -30,7 +31,7 @@ class TvConnectionTest {
         var failure: IOException? = null
         var status = 200
 
-        /** Results for the next button presses or texts, before going back to "OK". */
+        /** Results for the next commands, before going back to "OK". */
         val pressResults = ArrayDeque<() -> HttpResponse>()
 
         override fun post(request: HttpRequest): HttpResponse {
@@ -38,7 +39,7 @@ class TvConnectionTest {
             lastToken = request.headers["X-Client-Token"]
             lastJson = request.json
             failure?.let { throw it }
-            if ("action=" in request.url || request.url.endsWith("/keyboard")) pressResults.removeFirstOrNull()?.let { return it() }
+            if (request.headers.containsKey("X-Client-Token")) pressResults.removeFirstOrNull()?.let { return it() }
             val description = when {
                 !request.url.endsWith("/pin/verify") -> "OK"
                 request.json.orEmpty().contains(pin) -> "NEW"
@@ -333,6 +334,26 @@ class TvConnectionTest {
         connection.press(RemoteButton.HOME)
 
         assertTrue(tv.calls.isEmpty())
+    }
+
+    @Test
+    fun `tapping an app launches it and stays on the remote`() {
+        val connection = connected()
+        connection.launchApp(FireTvApp.NETFLIX)
+
+        assertEquals(listOf("com.netflix.ninja"), tv.calls)
+        assertEquals("OLD", tv.lastToken)
+        assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `an app that fails to launch is not launched again and stays on the remote`() {
+        val connection = connected()
+        tv.pressResults += timeout
+        connection.launchApp(FireTvApp.NETFLIX)
+
+        assertEquals(listOf("com.netflix.ninja"), tv.calls)
+        assertEquals(Problem.OTHER, problemIn(connection))
     }
 
     private fun typing(io: CoroutineContext = EmptyCoroutineContext) = connected(io).also { it.openKeyboard() }

@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import firetv.api.FireTvApp
 import net.remote.app.R
 import net.remote.app.connection.Problem
 import remote.RemoteButton
@@ -44,37 +46,51 @@ private val ROWS_WIDTH = 264.dp
 @Composable
 fun RemoteScreen(
     problem: Problem?,
+    onLaunch: (FireTvApp) -> Unit,
     onPress: (RemoteButton) -> Unit,
     onOpenKeyboard: () -> Unit,
     onPairAgain: () -> Unit,
 ) {
     // A remote does not mirror in right-to-left languages: "left" must stay on the left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        CenteredColumn {
-            // Keeps its height when empty, so the buttons do not move under the user's finger.
-            Text(
-                text = problem?.let { stringResource(it.message) }.orEmpty(),
-                modifier = Modifier.heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-            )
-            KeyRow {
-                RoundKey(R.drawable.ic_sleep, R.string.key_sleep) { onPress(RemoteButton.SLEEP) }
-                RoundKey(R.drawable.ic_search, R.string.key_search, onOpenKeyboard)
-            }
-            DirectionPad(onPress)
-            KeyRow {
-                RoundKey(R.drawable.ic_back, R.string.key_back) { onPress(RemoteButton.BACK) }
-                RoundKey(R.drawable.ic_home, R.string.key_home) { onPress(RemoteButton.HOME) }
-                RoundKey(R.drawable.ic_menu, R.string.key_menu) { onPress(RemoteButton.MENU) }
-            }
-            KeyRow {
-                RoundKey(R.drawable.ic_rewind, R.string.key_rewind) { onPress(RemoteButton.REWIND) }
-                RoundKey(R.drawable.ic_play_pause, R.string.key_play_pause) { onPress(RemoteButton.PLAY_PAUSE) }
-                RoundKey(R.drawable.ic_fast_forward, R.string.key_fast_forward) { onPress(RemoteButton.FAST_FORWARD) }
-            }
-            TextButton(onClick = onPairAgain) { Text(stringResource(R.string.pair_again)) }
+        Column {
+            AppTiles(onLaunch)
+            RemoteKeys(problem, onPress, onOpenKeyboard, onPairAgain)
         }
+    }
+}
+
+@Composable
+private fun RemoteKeys(
+    problem: Problem?,
+    onPress: (RemoteButton) -> Unit,
+    onOpenKeyboard: () -> Unit,
+    onPairAgain: () -> Unit,
+) {
+    CenteredColumn {
+        // Keeps its height when empty, so the buttons do not move under the user's finger.
+        Text(
+            text = problem?.let { stringResource(it.message) }.orEmpty(),
+            modifier = Modifier.heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
+        )
+        KeyRow {
+            RoundKey(R.drawable.ic_sleep, R.string.key_sleep) { onPress(RemoteButton.SLEEP) }
+            RoundKey(R.drawable.ic_search, R.string.key_search, onOpenKeyboard)
+        }
+        DirectionPad(onPress)
+        KeyRow {
+            RoundKey(R.drawable.ic_back, R.string.key_back) { onPress(RemoteButton.BACK) }
+            RoundKey(R.drawable.ic_home, R.string.key_home) { onPress(RemoteButton.HOME) }
+            RoundKey(R.drawable.ic_menu, R.string.key_menu) { onPress(RemoteButton.MENU) }
+        }
+        KeyRow {
+            RoundKey(R.drawable.ic_rewind, R.string.key_rewind) { onPress(RemoteButton.REWIND) }
+            RoundKey(R.drawable.ic_play_pause, R.string.key_play_pause) { onPress(RemoteButton.PLAY_PAUSE) }
+            RoundKey(R.drawable.ic_fast_forward, R.string.key_fast_forward) { onPress(RemoteButton.FAST_FORWARD) }
+        }
+        TextButton(onClick = onPairAgain) { Text(stringResource(R.string.pair_again)) }
     }
 }
 
@@ -116,7 +132,7 @@ private fun KeyRow(content: @Composable () -> Unit) =
 
 /** Vibrates on each press, since the user is looking at the TV and not at the phone. */
 @Composable
-private fun vibrating(onClick: () -> Unit): () -> Unit {
+internal fun vibrating(onClick: () -> Unit): () -> Unit {
     val haptics = LocalHapticFeedback.current
     return {
         haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)

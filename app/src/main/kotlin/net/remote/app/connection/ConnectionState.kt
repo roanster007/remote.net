@@ -15,8 +15,8 @@ sealed interface ConnectionState {
     data object WrongPin : ConnectionState
 
     /**
-     * Paired. Use [tv] for all commands until the app is closed. [problem] is why the last button press
-     * failed, or null if it worked.
+     * Paired. Use [tv] for all commands until the app is closed. [problem] is why the last press of a
+     * button or app tile failed, or null if it worked.
      */
     data class Connected(val tv: FireTvClient, val problem: Problem? = null) : ConnectionState
 

@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
             submitPin = connection::submitPin,
             cancel = connection::cancel,
             press = connection::press,
+            launchApp = connection::launchApp,
             openKeyboard = connection::openKeyboard,
             sendText = connection::sendText,
             back = { if (!connection.back()) moveTaskToBack(true) },

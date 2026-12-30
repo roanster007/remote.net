@@ -2,6 +2,7 @@ package firetv.api
 
 import firetv.FakeTv
 import firetv.FireTvRejectedException
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,20 @@ class AppsApiTest {
     fun `launch puts the package name in the path`() {
         tv.paired.apps.launch("com.netflix.ninja")
         tv.assertCommand("/v1/FireTV/app/com.netflix.ninja", json = null)
+    }
+
+    @Test
+    fun `each known app is launched by the package name in the spec`() {
+        val documented = listOf(
+            "in.startv.hotstar", "com.amazon.firetv.youtube", "com.netflix.ninja", "com.spotify.tv.android",
+            "tv.airtel.xstream.tvapp", "com.amazon.avod",
+        )
+        assertEquals(documented.size, FireTvApp.entries.size)
+        for ((app, packageName) in FireTvApp.entries.zip(documented)) {
+            val tv = FakeTv()
+            tv.paired.apps.launch(app)
+            tv.assertCommand("/v1/FireTV/app/$packageName", json = null)
+        }
     }
 
     @Test

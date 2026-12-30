@@ -5,6 +5,7 @@ import firetv.FireTvInvalidTokenException
 import firetv.FireTvRejectedException
 import firetv.FireTvUnreachableException
 import firetv.FireTvWrongPinException
+import firetv.api.FireTvApp
 import firetv.press
 import firetv.token.TokenManager
 import firetv.token.TokenStore
@@ -24,7 +25,7 @@ import kotlinx.coroutines.withContext
 import remote.RemoteButton
 
 /**
- * Finds the TV, wakes it, pairs with it if there is no stored token, and sends button presses.
+ * Finds the TV, wakes it, pairs with it if there is no stored token, and sends commands to it.
  *
  * Call it from one thread. Blocking work runs on [io], and the result appears in [state].
  */
@@ -80,14 +81,19 @@ class TvConnection(
         }
     }
 
+    fun press(button: RemoteButton) = send { it.press(button) }
+
+    /** Opens [app] on the TV. The remote stays on screen. */
+    fun launchApp(app: FireTvApp) = send { it.apps.launch(app) }
+
     /**
-     * Sends [button] to the TV. Presses are sent one at a time, in order. If the TV no longer accepts the
+     * Sends the [command] of a button or app tile to the TV. These presses are sent one at a time, in order. If the TV no longer accepts the
      * token, starts pairing to replace it.
      *
      * A failed press is shown to the user and not sent again: the TV may have acted on it, and a lost press
      * is better than a double one.
      */
-    fun press(button: RemoteButton) {
+    private fun send(command: (FireTvClient) -> Unit) {
         scope.launch(presses) {
             pressOrder.withLock {
                 val tv = when (val current = state.value) {
@@ -97,7 +103,7 @@ class TvConnection(
                     else -> return@launch
                 }
                 try {
-                    withContext(io) { tv.press(button) }
+                    withContext(io) { command(tv) }
                     showPressResult(problem = null)
                 } catch (_: FireTvInvalidTokenException) {
                     // Not back to the remote, whose buttons no longer work.
