@@ -1,0 +1,21 @@
+package net.remote.app.connection
+
+import firetv.FireTvClient
+
+/** What the user should see while the app connects to the TV. */
+sealed interface ConnectionState {
+    /** Not connected, with the [problem] that caused it, or null if the user cancelled. */
+    data class Disconnected(val problem: Problem? = null) : ConnectionState
+
+    data object Connecting : ConnectionState
+
+    /** The TV is showing a PIN. [verifying] is true while the entered PIN is being checked. */
+    data class EnterPin(val verifying: Boolean = false) : ConnectionState
+
+    data object WrongPin : ConnectionState
+
+    /** Paired. Use [tv] for all commands until the app is closed. */
+    data class Connected(val tv: FireTvClient) : ConnectionState
+}
+
+enum class Problem { NO_PERMISSION, NO_TV_FOUND, UNREACHABLE, REJECTED, OTHER }

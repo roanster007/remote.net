@@ -54,3 +54,4 @@ tokens.submitPin(pinTypedByTheUser)    // stores the new token in place of the o
 - **The TV is not authenticated.** Its certificate does not verify, so the client accepts any. Someone on
   the same network could pose as the TV and capture the token.
 - **On Android,** the app needs the `INTERNET` permission, and must allow plain HTTP for the wake call.
+  From Android 17 it must also ask the user for `ACCESS_LOCAL_NETWORK`.

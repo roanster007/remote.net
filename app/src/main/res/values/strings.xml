@@ -1,3 +1,26 @@
 <resources>
     <string name="app_name">remote.net</string>
+
+    <string name="connecting">Connecting to your Fire TV</string>
+    <string name="connected">Connected to your Fire TV</string>
+    <string name="not_connected">Not connected</string>
+    <string name="pair_or_connect">Pair/Connect</string>
+    <string name="pair_again">Pair again</string>
+
+    <string name="pairing_title">Pair with your Fire TV</string>
+    <string name="pairing_instructions">Enter the 4-digit PIN shown on your TV.</string>
+    <string name="pin">PIN</string>
+    <string name="pair">Pair</string>
+    <string name="checking_pin">Checking PIN…</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="wrong_pin_title">Wrong PIN</string>
+    <string name="wrong_pin_message">That PIN didn’t match. Try again to show a new PIN on your TV.</string>
+    <string name="try_again">Try again</string>
+
+    <string name="problem_no_permission">Allow local network access so the app can reach your TV. If you aren’t asked again, turn it on in the app’s settings.</string>
+    <string name="problem_no_tv_found">No Fire TV found. Check that it’s on and on the same WiFi as this phone.</string>
+    <string name="problem_unreachable">Couldn’t reach your Fire TV. Check that it’s on, then try again.</string>
+    <string name="problem_rejected">Your Fire TV refused the request. Try again.</string>
+    <string name="problem_other">Something went wrong. Check your WiFi, then try again.</string>
 </resources>

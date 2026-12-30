@@ -1,35 +1,56 @@
 package net.remote.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import net.remote.app.connection.ConnectionViewModel
+import net.remote.app.ui.ConnectionActions
+import net.remote.app.ui.RemoteApp
 
 class MainActivity : ComponentActivity() {
+    private val viewModel by viewModels<ConnectionViewModel>()
+
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.connection.connect() else viewModel.connection.permissionDenied()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent { RemoteApp() }
-    }
-}
+        // The app is always dark, so the system bars need light icons even in the system's light mode.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
 
-@Composable
-private fun RemoteApp() {
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(Modifier.fillMaxSize()) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.app_name))
-            }
+        val connection = viewModel.connection
+        val actions = ConnectionActions(
+            connect = ::connect,
+            requestPin = connection::requestPin,
+            submitPin = connection::submitPin,
+            cancel = connection::cancel,
+        )
+        setContent {
+            val state by connection.state.collectAsState()
+            RemoteApp(state, actions)
+        }
+        viewModel.startOnce(::connect)
+    }
+
+    /** Android 17 and later need the user's permission before the app can reach the TV. */
+    private fun connect() {
+        if (Build.VERSION.SDK_INT >= 37 &&
+            checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+        ) {
+            permissionRequest.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        } else {
+            viewModel.connection.connect()
         }
     }
 }

@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Backup is off because the app will store the TV's client token. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <!-- Backup is off because the app will store the TV's client token.
+         Plain HTTP is allowed because the TV's wake-up call has no HTTPS version. -->
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -9,7 +13,8 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Remote">
+        android:theme="@style/Theme.Remote"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
