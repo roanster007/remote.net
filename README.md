@@ -108,6 +108,26 @@ separately.
 - **A command that the device may have received is never sent again.** Losing a press is better than doubling it.
 - **The Fire TV API is unofficial.** Amazon does not publish it, and an update could change it.
 
+## Product specs
+
+The app was developed with these devices. Others may behave differently.
+
+**Fire TV**
+
+| Spec | Value |
+|---|---|
+| Model | AFTT (Fire TV Stick, 2nd generation) |
+| Fire OS | 5.2.9.5 (688805020) |
+| Android version | 5.1.1 (API level 22) |
+| Build | LVY48F |
+| CPU ABI | armeabi-v7a |
+
+**UPnP TV**
+
+| Spec | Value |
+|---|---|
+| Model | Sony Bravia KLV-40R562C |
+
 ## Limitations
 
 - It works with one Fire TV at a time.
