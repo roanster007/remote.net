@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -103,7 +101,7 @@ private fun RemoteKeys(
                 RoundKey(R.drawable.ic_mute, R.string.key_mute, onToggleMute)
             }
         }
-        DirectionPad(onPress)
+        DirectionPad(ROWS_WIDTH, onPress)
         KeyRow {
             RoundKey(R.drawable.ic_back, R.string.key_back) { onPress(RemoteButton.BACK) }
             RoundKey(R.drawable.ic_home, R.string.key_home) { onPress(RemoteButton.HOME) }
@@ -117,32 +115,6 @@ private fun RemoteKeys(
         TextButton(onClick = onPairAgain) { Text(stringResource(R.string.pair_again)) }
     }
 }
-
-/** A ring with an arrow on each side and Select in the middle. */
-@Composable
-private fun DirectionPad(onPress: (RemoteButton) -> Unit) {
-    Box(
-        Modifier.size(ROWS_WIDTH).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape).padding(4.dp),
-    ) {
-        ArrowKey(R.drawable.ic_up, R.string.key_up, Modifier.align(Alignment.TopCenter)) { onPress(RemoteButton.UP) }
-        ArrowKey(R.drawable.ic_left, R.string.key_left, Modifier.align(Alignment.CenterStart)) { onPress(RemoteButton.LEFT) }
-        ArrowKey(R.drawable.ic_right, R.string.key_right, Modifier.align(Alignment.CenterEnd)) { onPress(RemoteButton.RIGHT) }
-        ArrowKey(R.drawable.ic_down, R.string.key_down, Modifier.align(Alignment.BottomCenter)) { onPress(RemoteButton.DOWN) }
-        FilledIconButton(
-            onClick = vibrating { onPress(RemoteButton.SELECT) },
-            modifier = Modifier.align(Alignment.Center).size(96.dp),
-            shape = CircleShape,
-        ) {
-            Text(stringResource(R.string.key_select), style = MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
-@Composable
-private fun ArrowKey(@DrawableRes icon: Int, @StringRes label: Int, modifier: Modifier, onClick: () -> Unit) =
-    IconButton(onClick = vibrating(onClick), modifier = modifier.size(76.dp)) {
-        Icon(painterResource(icon), contentDescription = stringResource(label), Modifier.size(40.dp))
-    }
 
 @Composable
 private fun RoundKey(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) =
