@@ -1,11 +1,13 @@
 package firetv.api
 
-/** The apps listed in openapi.yaml, by their package names on Fire TV. */
+/** The apps listed in openapi.yaml, by their package names on Fire TV. The app shows its tiles in this order. */
 public enum class FireTvApp(public val packageName: String) {
-    HOTSTAR("in.startv.hotstar"),
-    YOUTUBE("com.amazon.firetv.youtube"),
     NETFLIX("com.netflix.ninja"),
-    SPOTIFY("com.spotify.tv.android"),
+    HOTSTAR("in.startv.hotstar"),
+    ZEE5("com.zee5.amazon"),
     AIRTEL_XSTREAM_PLAY("tv.airtel.xstream.tvapp"),
+    SUN_NXT("com.suntv.sunnxt"),
+    YOUTUBE("com.amazon.firetv.youtube"),
+    SPOTIFY("com.spotify.tv.android"),
     PRIME_VIDEO("com.amazon.avod"),
 }

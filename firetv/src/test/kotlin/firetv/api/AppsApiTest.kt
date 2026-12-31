@@ -17,10 +17,10 @@ class AppsApiTest {
     }
 
     @Test
-    fun `each known app is launched by the package name in the spec`() {
+    fun `the known apps are those in the spec, in its order, and launch by package name`() {
         val documented = listOf(
-            "in.startv.hotstar", "com.amazon.firetv.youtube", "com.netflix.ninja", "com.spotify.tv.android",
-            "tv.airtel.xstream.tvapp", "com.amazon.avod",
+            "com.netflix.ninja", "in.startv.hotstar", "com.zee5.amazon", "tv.airtel.xstream.tvapp",
+            "com.suntv.sunnxt", "com.amazon.firetv.youtube", "com.spotify.tv.android", "com.amazon.avod",
         )
         assertEquals(documented.size, FireTvApp.entries.size)
         for ((app, packageName) in FireTvApp.entries.zip(documented)) {

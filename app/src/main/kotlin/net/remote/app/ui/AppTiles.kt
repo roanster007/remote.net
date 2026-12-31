@@ -50,21 +50,25 @@ private fun AppTile(app: FireTvApp, onLaunch: (FireTvApp) -> Unit) = Surface(
 @get:DrawableRes
 private val FireTvApp.logo: Int
     get() = when (this) {
-        FireTvApp.HOTSTAR -> R.drawable.hotstar
-        FireTvApp.YOUTUBE -> R.drawable.youtube
         FireTvApp.NETFLIX -> R.drawable.netflix
-        FireTvApp.SPOTIFY -> R.drawable.spotify
+        FireTvApp.HOTSTAR -> R.drawable.hotstar
+        FireTvApp.ZEE5 -> R.drawable.zee5
         FireTvApp.AIRTEL_XSTREAM_PLAY -> R.drawable.airtel
+        FireTvApp.SUN_NXT -> R.drawable.sunnxt
+        FireTvApp.YOUTUBE -> R.drawable.youtube
+        FireTvApp.SPOTIFY -> R.drawable.spotify
         FireTvApp.PRIME_VIDEO -> R.drawable.prime_video
     }
 
 @get:StringRes
 private val FireTvApp.label: Int
     get() = when (this) {
-        FireTvApp.HOTSTAR -> R.string.app_hotstar
-        FireTvApp.YOUTUBE -> R.string.app_youtube
         FireTvApp.NETFLIX -> R.string.app_netflix
-        FireTvApp.SPOTIFY -> R.string.app_spotify
+        FireTvApp.HOTSTAR -> R.string.app_hotstar
+        FireTvApp.ZEE5 -> R.string.app_zee5
         FireTvApp.AIRTEL_XSTREAM_PLAY -> R.string.app_airtel_xstream_play
+        FireTvApp.SUN_NXT -> R.string.app_sun_nxt
+        FireTvApp.YOUTUBE -> R.string.app_youtube
+        FireTvApp.SPOTIFY -> R.string.app_spotify
         FireTvApp.PRIME_VIDEO -> R.string.app_prime_video
     }

@@ -360,11 +360,13 @@ paths:
 
         | App | Package |
         |---|---|
-        | Hotstar | `in.startv.hotstar` |
-        | YouTube | `com.amazon.firetv.youtube` |
         | Netflix | `com.netflix.ninja` |
-        | Spotify | `com.spotify.tv.android` |
+        | Hotstar | `in.startv.hotstar` |
+        | Zee5 | `com.zee5.amazon` |
         |Airtel XStreme Play | `tv.airtel.xstream.tvapp` |
+        | SunNxt | `com.suntv.sunnxt` |
+        | YouTube | `com.amazon.firetv.youtube` |
+        | Spotify | `com.spotify.tv.android` |
         | Prime Video | `com.amazon.avod` |
       parameters:
         - name: packageName

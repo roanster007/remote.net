@@ -21,7 +21,7 @@ Replace the remotes on the sofa with one app that:
 | Pairing | Asks once for the PIN shown on the TV, then remembers it |
 | Navigation | Arrows, OK, Back, Home, Menu and Sleep |
 | Playback | Play/pause, rewind and fast forward |
-| App tiles | Opens Hotstar, YouTube, Netflix, Spotify, Airtel Xstream Play or Prime Video |
+| App tiles | Opens Netflix, Hotstar, ZEE5, Airtel Xstream Play, Sun NXT, YouTube, Spotify or Prime Video |
 | Typing | Sends text from the phone's keyboard to the TV |
 | Sound | Volume up, volume down and mute, on the TV itself |
 
