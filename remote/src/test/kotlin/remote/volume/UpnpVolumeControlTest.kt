@@ -5,6 +5,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import remote.MacAddress
 
 class UpnpVolumeControlTest {
     private val tv = FakeRenderer(volume = 7)
@@ -135,6 +136,23 @@ class UpnpVolumeControlTest {
         assertThrows(IOException::class.java) { control.toggleMute() }
 
         assertEquals(listOf("GetMute"), tv.actions)
+    }
+
+    @Test
+    fun `changing the TV's MAC address makes the next press search for that TV`() {
+        FakeRenderer(volume = 30).use { other ->
+            val otherMac = MacAddress.parse("60:6D:C7:00:00:02")
+            var mac: MacAddress? = null
+            val control = UpnpVolumeControl({ mac }) { searches++; if (it == otherMac) other.renderer else tv.renderer }
+            control.change(1)
+            mac = otherMac
+            control.change(1)
+            control.change(1)
+
+            assertEquals(8, tv.volume)
+            assertEquals(32, other.volume)
+            assertEquals(2, searches)
+        }
     }
 
     @Test

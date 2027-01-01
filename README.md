@@ -17,6 +17,7 @@ Replace the remotes on the sofa with one app that:
 
 | Feature | What it does |
 |---|---|
+| Choosing devices | Asks for the MAC addresses of the Fire TV and the TV, so that it controls the right ones |
 | Finding the TV | Finds the Fire TV on your WiFi and wakes it if it is asleep |
 | Pairing | Asks once for the PIN shown on the TV, then remembers it |
 | Navigation | Arrows, OK, Back, Home, Menu and Sleep |
@@ -62,8 +63,18 @@ Always name the phone with `-s`: `adb` may also be connected to the Fire TV. For
 
 ### First use
 
-1. Turn on the TV and open the app. On Android 17 and later, allow access to the local network.
-2. Enter the 4-digit PIN shown on the TV.
+1. Turn on the TV and open the app.
+2. Enter the MAC addresses of the Fire TV and the TV, then choose **Save**. You can usually find them in each
+   device's network settings. Leave a field empty to use the first device found. The Fire TV's address must be one
+   that is registered to Amazon.
+3. On Android 17 and later, allow access to the local network.
+4. Enter the 4-digit PIN shown on the TV.
+
+The app asks for the MAC addresses only once. To change them, choose **MAC addresses** at the bottom of the remote
+or on the "Not connected" screen. **Cancel** goes back without changing anything.
+
+Changing the MAC address of the Fire TV starts a new pairing, so the app asks for a PIN again. Changing that of the
+TV does not, because the TV needs no pairing.
 
 If the TV stops accepting the pairing, the app shows a new PIN. You can also choose **Pair again** at the
 bottom of the remote.
@@ -86,7 +97,7 @@ flowchart LR
 
 | Module | Contents |
 |---|---|
-| `app/` | The Android app, in Jetpack Compose. `TvConnection` connects, pairs and sends commands, and the screens show its state. The pairing token is stored in SQLite. |
+| `app/` | The Android app, in Jetpack Compose. `TvConnection` connects, pairs and sends commands, and the screens show its state. The pairing token and the MAC addresses are stored in SQLite. |
 | `firetv/` | Everything specific to Fire TV: discovery, pairing and commands. |
 | `remote/` | Everything that is not tied to a brand: the list of buttons, and sound control over UPnP. |
 
@@ -105,6 +116,11 @@ separately.
 | Control | JSON over HTTPS on port 8080 | SOAP over HTTP, using the UPnP `RenderingControl` service |
 
 - **SSDP** finds devices by sending a multicast message that they answer with their address.
+- **The MAC address decides which device is used.** The app collects the answers and keeps the device whose MAC
+  address you entered. If none matches, it reports that no device was found and does not use another one. If you
+  left the field empty, it uses the first device that answers.
+- **The MAC address comes from the device's answer to the DIAL search,** because Android does not let apps look it up.
+  The TV's renderer does not send one, so the app also searches for DIAL and matches the two answers by IP address.
 - **A command that the device may have received is never sent again.** Losing a press is better than doubling it.
 - **The Fire TV API is unofficial.** Amazon does not publish it, and an update could change it.
 
@@ -130,9 +146,11 @@ The app was developed with these devices. Others may behave differently.
 
 ## Limitations
 
-- It works with one Fire TV at a time.
-- Sound control uses the first UPnP renderer that answers. With several on the network, such as a speaker, that
-  may be the wrong one.
+- It works with one Fire TV at a time. Support for multiple Renderer + Fire TV combinations can be made possible, but due to no use case, it is made out of scope for this version.
+- Without a MAC address for the TV, sound control uses the first UPnP renderer that answers. With several on the
+  network, such as a speaker, that may be the wrong one.
+- A device can only be chosen by MAC address if it sends that address in its DIAL answer, which devices do when
+  Wake-on-LAN is turned on. For any other device, leave the field empty, or the app will not find it.
 - The mute button does not show whether the TV is muted.
 - The Fire TV's certificate cannot be verified, so someone on your network could pose as it. Use the app only on
   a network you trust.

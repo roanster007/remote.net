@@ -10,11 +10,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import firetv.api.FireTvApp
 import net.remote.app.connection.ConnectionState
+import net.remote.app.connection.Devices
 import remote.RemoteButton
 
 /** What the user can do on each screen. */
 class ConnectionActions(
     val connect: () -> Unit,
+    /** Opens the screen that asks for the MAC addresses. */
+    val editDevices: () -> Unit,
+    val saveDevices: (Devices) -> Unit,
     val requestPin: () -> Unit,
     val submitPin: (String) -> Unit,
     val cancel: () -> Unit,
@@ -36,7 +40,18 @@ fun RemoteApp(state: ConnectionState, actions: ConnectionActions) {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 when (state) {
-                    is ConnectionState.Disconnected -> DisconnectedScreen(state.problem, actions.connect)
+                    is ConnectionState.Disconnected -> DisconnectedScreen(
+                        problem = state.problem,
+                        onConnect = actions.connect,
+                        onEditDevices = actions.editDevices,
+                    )
+                    is ConnectionState.EnterDevices -> DevicesScreen(
+                        saved = state.saved,
+                        canCancel = state.returnTo != null,
+                        problem = state.problem,
+                        onSave = actions.saveDevices,
+                        onBack = actions.back,
+                    )
                     ConnectionState.Connecting -> ConnectingPopup(onBack = actions.back)
                     is ConnectionState.EnterPin -> PairingScreen(
                         verifying = state.verifying,
@@ -52,6 +67,7 @@ fun RemoteApp(state: ConnectionState, actions: ConnectionActions) {
                         onToggleMute = actions.toggleMute,
                         onOpenKeyboard = actions.openKeyboard,
                         onPairAgain = actions.requestPin,
+                        onEditDevices = actions.editDevices,
                     )
                     is ConnectionState.EnterText -> KeyboardScreen(
                         sending = state.sending,

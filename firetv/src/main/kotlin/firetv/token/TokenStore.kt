@@ -12,4 +12,7 @@ public interface TokenStore {
 
     /** Saves the token, replacing any existing one. */
     public fun save(token: String)
+
+    /** Removes the token, if there is one. The next connection then has to pair. */
+    public fun clear()
 }

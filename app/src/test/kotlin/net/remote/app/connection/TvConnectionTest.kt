@@ -16,10 +16,13 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import remote.MacAddress
 import remote.RemoteButton
 import remote.volume.NoVolumeDeviceException
 import remote.volume.VolumeControl
@@ -56,6 +59,9 @@ class TvConnectionTest {
         override fun save(token: String) {
             this.token = token
         }
+        override fun clear() {
+            token = null
+        }
     }
 
     /** Holds work back until [runNext], to test what happens in between. */
@@ -69,7 +75,17 @@ class TvConnectionTest {
     }
 
     private val tv = FakeTv()
+    private class FakeDevices(var saved: Devices? = Devices()) : DeviceStore {
+        var failure: IOException? = null
+        override fun get(): Devices? = failure?.let { throw it } ?: saved
+        override fun save(devices: Devices) {
+            failure?.let { throw it }
+            saved = devices
+        }
+    }
+
     private val store = FakeStore()
+    private val devices = FakeDevices()
     private val volumeChanges = mutableListOf<Int>()
     private var muteToggles = 0
     private var volumeFailure: IOException? = null
@@ -88,8 +104,8 @@ class TvConnectionTest {
     private fun connection(
         store: TokenStore = this.store,
         io: CoroutineContext = EmptyCoroutineContext,
-        findTv: () -> FireTvClient? = { FireTvClient("192.168.1.40", null, tv) },
-    ) = TvConnection(CoroutineScope(Dispatchers.Unconfined), io, store, volume, findTv)
+        findTv: (MacAddress?) -> FireTvClient? = { FireTvClient("192.168.1.40", null, tv) },
+    ) = TvConnection(CoroutineScope(Dispatchers.Unconfined), io, store, devices, volume, findTv)
 
     @Test
     fun `stored token is used after waking the TV, without pairing`() {
@@ -464,6 +480,161 @@ class TvConnectionTest {
         connection().changeVolume(1)
 
         assertTrue(volumeChanges.isEmpty())
+    }
+
+    private val fireTvMac = MacAddress.parse("74:D6:37:00:00:01")
+    private val tvMac = MacAddress.parse("60:6D:C7:00:00:01")
+
+    @Test
+    fun `the first start asks for the devices, and pairs only after they are saved`() = runBlocking {
+        devices.saved = null
+        val searchedFor = mutableListOf<MacAddress?>()
+        val connection = connection(findTv = { searchedFor += it; FireTvClient("192.168.1.40", null, tv) })
+        assertEquals(false, connection.askForDevicesIfNeeded())
+        assertEquals(ConnectionState.EnterDevices(), connection.state.value)
+        assertEquals(false, connection.back())
+
+        // Whatever leads to connecting, it asks first.
+        connection.connect()
+        assertEquals(ConnectionState.EnterDevices(), connection.state.value)
+        assertTrue(searchedFor.isEmpty() && tv.calls.isEmpty())
+
+        assertEquals(true, connection.saveDevices(Devices(fireTvMac, tvMac)))
+        connection.connect()
+        assertEquals(Devices(fireTvMac, tvMac), devices.saved)
+        assertEquals(listOf(fireTvMac), searchedFor)
+        assertEquals(ConnectionState.EnterPin(), connection.state.value)
+    }
+
+    @Test
+    fun `leaving both addresses empty also counts as answered`() = runBlocking {
+        devices.saved = null
+        val connection = connection()
+        connection.askForDevicesIfNeeded()
+        connection.saveDevices(Devices())
+
+        assertEquals(true, connection().askForDevicesIfNeeded())
+    }
+
+    @Test
+    fun `editing can be cancelled from the remote and from the not connected screen`() {
+        devices.saved = Devices(fireTvMac)
+        val connection = connected()
+        val remote = connection.state.value
+        connection.editDevices()
+        assertEquals(ConnectionState.EnterDevices(Devices(fireTvMac), remote), connection.state.value)
+        assertTrue(connection.back())
+        assertEquals(remote, connection.state.value)
+
+        connection.cancel()
+        connection.editDevices()
+        assertTrue(connection.back())
+        assertEquals(ConnectionState.Disconnected(), connection.state.value)
+        assertEquals(Devices(fireTvMac), devices.saved)
+    }
+
+    @Test
+    fun `changing only the TV returns to the remote, and changing the Fire TV pairs again`() = runBlocking {
+        val connection = connected()
+        val remote = connection.state.value
+        connection.editDevices()
+        assertEquals(false, connection.saveDevices(Devices(tv = tvMac)))
+        assertEquals(remote, connection.state.value)
+        assertEquals(Devices(tv = tvMac), devices.saved)
+        assertEquals("OLD", store.token)
+
+        connection.editDevices()
+        assertEquals(true, connection.saveDevices(Devices(fireTvMac, tvMac)))
+        assertNull(store.token)
+        connection.connect()
+        assertEquals(ConnectionState.EnterPin(), connection.state.value)
+        connection.submitPin("1234")
+        assertEquals("NEW", store.token)
+    }
+
+    @Test
+    fun `entering the devices for the first time keeps an existing pairing`() = runBlocking {
+        store.token = "OLD"
+        devices.saved = null
+        val connection = connection()
+        connection.askForDevicesIfNeeded()
+        connection.saveDevices(Devices(fireTvMac, tvMac))
+        connection.connect()
+
+        assertEquals("OLD", store.token)
+        assertTrue(connection.state.value is ConnectionState.Connected)
+    }
+
+    @Test
+    fun `changing the Fire TV after it was not found pairs, and saving without a change does not`() = runBlocking {
+        store.token = "OLD"
+        val connection = connection()
+        connection.cancel()
+        connection.editDevices()
+        connection.saveDevices(Devices())
+        assertEquals("OLD", store.token)
+
+        connection.cancel()
+        connection.editDevices()
+        connection.saveDevices(Devices(fireTvMac))
+        connection.connect()
+        assertEquals(ConnectionState.EnterPin(), connection.state.value)
+    }
+
+    @Test
+    fun `back while connecting to a changed Fire TV does not return to the previous one`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        connection.editDevices()
+        io.runNext()
+        CoroutineScope(Dispatchers.Unconfined).launch {
+            if (connection.saveDevices(Devices(fireTvMac))) connection.connect()
+        }
+        // Checking the address, then saving it.
+        repeat(2) { io.runNext() }
+        assertEquals(ConnectionState.Connecting, connection.state.value)
+        assertTrue(connection.back())
+        io.runNext()
+
+        assertEquals(ConnectionState.Disconnected(), connection.state.value)
+    }
+
+    @Test
+    fun `a Fire TV address that is not Amazon's is refused, and nothing is saved`() = runBlocking {
+        val connection = connected()
+        connection.editDevices()
+        assertEquals(false, connection.saveDevices(Devices(fireTv = tvMac)))
+
+        assertEquals(Problem.NOT_AMAZON, (connection.state.value as ConnectionState.EnterDevices).problem)
+        assertEquals(Devices(), devices.saved)
+        assertEquals("OLD", store.token)
+
+        assertEquals(true, connection.saveDevices(Devices(fireTvMac)))
+    }
+
+    @Test
+    fun `devices that cannot be saved are kept on screen with the problem`() = runBlocking {
+        val connection = connected()
+        connection.editDevices()
+        devices.failure = IOException("db")
+        assertEquals(false, connection.saveDevices(Devices(fireTvMac)))
+
+        val state = connection.state.value as ConnectionState.EnterDevices
+        assertEquals(Problem.OTHER, state.problem)
+
+        // Saving again still notices that the Fire TV changed.
+        devices.failure = null
+        assertEquals(true, connection.saveDevices(Devices(fireTvMac)))
+    }
+
+    @Test
+    fun `devices that cannot be read are reported on connecting`() = runBlocking {
+        devices.failure = IOException("db")
+        val connection = connection()
+        assertEquals(true, connection.askForDevicesIfNeeded())
+        connection.connect()
+
+        assertEquals(ConnectionState.Disconnected(Problem.OTHER), connection.state.value)
     }
 
     private fun typing(io: CoroutineContext = EmptyCoroutineContext) = connected(io).also { it.openKeyboard() }

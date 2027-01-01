@@ -13,6 +13,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import net.remote.app.connection.ConnectionViewModel
 import net.remote.app.ui.ConnectionActions
 import net.remote.app.ui.RemoteApp
@@ -32,6 +34,8 @@ class MainActivity : ComponentActivity() {
         val connection = viewModel.connection
         val actions = ConnectionActions(
             connect = ::connect,
+            editDevices = connection::editDevices,
+            saveDevices = { lifecycleScope.launch { if (connection.saveDevices(it)) connect() } },
             requestPin = connection::requestPin,
             submitPin = connection::submitPin,
             cancel = connection::cancel,
@@ -47,7 +51,7 @@ class MainActivity : ComponentActivity() {
             val state by connection.state.collectAsState()
             RemoteApp(state, actions)
         }
-        viewModel.startOnce(::connect)
+        lifecycleScope.launch { if (viewModel.start()) connect() }
     }
 
     /** Android 17 and later need the user's permission before the app can reach the TV. */

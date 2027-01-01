@@ -2,6 +2,7 @@ package remote.volume
 
 import java.io.IOException
 import java.net.URI
+import remote.http
 
 /** The RenderingControl service of a UPnP renderer. Calls block, and throw [IOException] on any failure. */
 class Renderer internal constructor(private val controlUrl: URI) {

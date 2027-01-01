@@ -23,7 +23,14 @@ kotlin {
     }
 }
 
+// There is no Java code, but the Java target must match the Kotlin one.
 tasks.withType<JavaCompile>().configureEach {
     options.release = 17
-    options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+}
+
+tasks.register<JavaExec>("discover") {
+    description = "Lists the Fire TVs on this network."
+    group = "application"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "firetv.DiscoverCommandKt"
 }

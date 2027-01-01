@@ -1,5 +1,6 @@
 package net.remote.app.connection
 
+import firetv.AmazonDevices
 import firetv.FireTvClient
 import firetv.FireTvInvalidTokenException
 import firetv.FireTvRejectedException
@@ -22,12 +23,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import remote.MacAddress
 import remote.RemoteButton
 import remote.volume.NoVolumeDeviceException
 import remote.volume.VolumeControl
 
 /**
- * Finds the TV, wakes it, pairs with it if there is no stored token, and sends commands to it.
+ * Asks which devices to use, finds the TV, wakes it, pairs with it if there is no stored token, and sends commands to it.
  *
  * Call it from one thread. Blocking work runs on [io], and the result appears in [state].
  */
@@ -35,8 +37,9 @@ class TvConnection(
     private val scope: CoroutineScope,
     private val io: CoroutineContext,
     private val store: TokenStore,
+    private val devices: DeviceStore,
     private val volume: VolumeControl,
-    private val findTv: () -> FireTvClient?,
+    private val findTv: (MacAddress?) -> FireTvClient?,
 ) {
     private val mutableState = MutableStateFlow<ConnectionState>(ConnectionState.Connecting)
     val state: StateFlow<ConnectionState> = mutableState.asStateFlow()
@@ -54,11 +57,70 @@ class TvConnection(
     private val volumePresses = SupervisorJob(scope.coroutineContext[Job])
     private val volumeOrder = Mutex()
 
-    /** Wakes the TV and connects with the stored token, or starts pairing if there is none. */
+    /** Asks for the devices if that was never done. Returns whether the app can connect without asking. */
+    suspend fun askForDevicesIfNeeded(): Boolean {
+        val known = try {
+            withContext(io) { devices.get() != null }
+        } catch (_: IOException) {
+            // Connecting reads them again, and shows the problem.
+            true
+        }
+        if (!known) show(ConnectionState.EnterDevices())
+        return known
+    }
+
+    /** Lets the user change the devices, from the remote or the not connected screen. */
+    fun editDevices() {
+        val returnTo = when (val current = state.value) {
+            is ConnectionState.Connected -> current.copy(problem = null)
+            is ConnectionState.Disconnected -> ConnectionState.Disconnected()
+            else -> return
+        }
+        run(returnTo) { ConnectionState.EnterDevices(devices.get() ?: Devices(), returnTo) }
+    }
+
+    /**
+     * Saves [entered], unless its Fire TV address is not one of Amazon's. Searching trusts the address, so this is
+     * the only check. Returns whether the app should now connect. If not, the problem is shown, or the remote is shown
+     * again because it already controls the right Fire TV. A changed Fire TV has to be paired again. The volume uses a changed TV from its next press.
+     */
+    suspend fun saveDevices(entered: Devices): Boolean {
+        val asking = state.value as? ConnectionState.EnterDevices ?: return false
+        if (entered.fireTv != null && !withContext(io) { AmazonDevices.include(entered.fireTv) }) {
+            show(asking.copy(problem = Problem.NOT_AMAZON))
+            return false
+        }
+        // Entering the addresses for the first time is not a change, and keeps the token of an earlier version.
+        val otherFireTv = asking.returnTo != null && entered.fireTv != asking.saved.fireTv
+        try {
+            withContext(io) {
+                devices.save(entered)
+                // The token belongs to the previous Fire TV, so this makes the app pair with the new one.
+                if (otherFireTv) store.clear()
+            }
+        } catch (e: IOException) {
+            // The screen keeps what was typed. The saved addresses are still the old ones.
+            show(asking.copy(problem = problemFor(e)))
+            return false
+        }
+        if (asking.returnTo is ConnectionState.Connected && !otherFireTv) {
+            show(asking.returnTo)
+            return false
+        }
+        // Not back to a remote for the previous Fire TV.
+        backTo = asking.returnTo?.let { ConnectionState.Disconnected() }
+        return true
+    }
+
+    /**
+     * Wakes the TV and connects with the stored token, or starts pairing if there is none. Asks for the devices
+     * first if that was never done.
+     */
     fun connect() {
         if (state.value is ConnectionState.Disconnected) backTo = ConnectionState.Disconnected()
         run(ConnectionState.Connecting) {
-            val found = findTv() ?: return@run ConnectionState.Disconnected(Problem.NO_TV_FOUND)
+            val wanted = devices.get() ?: return@run ConnectionState.EnterDevices()
+            val found = findTv(wanted.fireTv) ?: return@run ConnectionState.Disconnected(Problem.NO_TV_FOUND)
             tv = found
             found.wake()
             val token = TokenManager(found, store).getToken()
@@ -185,6 +247,7 @@ class TvConnection(
     fun back(): Boolean {
         val target = when (val current = state.value) {
             is ConnectionState.EnterText -> ConnectionState.Connected(current.tv)
+            is ConnectionState.EnterDevices -> current.returnTo
             ConnectionState.Connecting, is ConnectionState.EnterPin -> backTo
             ConnectionState.WrongPin -> backTo ?: ConnectionState.Disconnected()
             is ConnectionState.Connected, is ConnectionState.Disconnected -> null

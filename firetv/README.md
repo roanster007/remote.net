@@ -5,7 +5,7 @@ discovery ([discovery.md](discovery.md)). It knows nothing about the remote.net 
 and Android apps can use it. Its only library dependency is kotlinx.serialization, for JSON.
 
 ```kotlin
-val ip = FireTvDiscovery.discover(3000).first().ip
+val ip = FireTvDiscovery.discover(mac = null).first().ip   // or its MacAddress instead of null
 val tv = FireTvClient(ip)
 tv.pairing.displayPin("My remote")
 val token = tv.pairing.verifyPin(pinTypedByTheUser)   // store this and keep it secret
@@ -17,7 +17,7 @@ paired.apps.launch(FireTvApp.NETFLIX)                  // or any package name
 
 | Package | Contents |
 |---|---|
-| `firetv` | `FireTvClient`, its exceptions, `FireTvDiscovery`, and `press` for the brand-neutral buttons in `remote/` |
+| `firetv` | `FireTvClient`, its exceptions, `FireTvDiscovery`, `AmazonDevices` to check a MAC address, and `press` for the brand-neutral buttons in `remote/` |
 | `firetv.api` | One class per API group: pairing, remote, media, apps, text |
 | `firetv.token` | `TokenManager` to get or replace the TV's token, and the `TokenStore` your app implements |
 | `firetv.transport` | `HttpTransport`, and the default built on `HttpURLConnection` |

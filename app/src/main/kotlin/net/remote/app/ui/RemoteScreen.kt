@@ -55,13 +55,14 @@ fun RemoteScreen(
     onToggleMute: () -> Unit,
     onOpenKeyboard: () -> Unit,
     onPairAgain: () -> Unit,
+    onEditDevices: () -> Unit,
 ) {
     // A remote does not mirror in right-to-left languages: "left" must stay on the left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column {
             AppTiles(onLaunch)
             ProblemMessage(problem)
-            RemoteKeys(onPress, onChangeVolume, onToggleMute, onOpenKeyboard, onPairAgain)
+            RemoteKeys(onPress, onChangeVolume, onToggleMute, onOpenKeyboard, onPairAgain, onEditDevices)
         }
     }
 }
@@ -87,6 +88,7 @@ private fun RemoteKeys(
     onToggleMute: () -> Unit,
     onOpenKeyboard: () -> Unit,
     onPairAgain: () -> Unit,
+    onEditDevices: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -112,7 +114,10 @@ private fun RemoteKeys(
             RoundKey(R.drawable.ic_play_pause, R.string.key_play_pause) { onPress(RemoteButton.PLAY_PAUSE) }
             RoundKey(R.drawable.ic_fast_forward, R.string.key_fast_forward) { onPress(RemoteButton.FAST_FORWARD) }
         }
-        TextButton(onClick = onPairAgain) { Text(stringResource(R.string.pair_again)) }
+        Row {
+            TextButton(onClick = onPairAgain) { Text(stringResource(R.string.pair_again)) }
+            TextButton(onClick = onEditDevices) { Text(stringResource(R.string.edit_devices)) }
+        }
     }
 }
 

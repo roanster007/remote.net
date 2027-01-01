@@ -6,6 +6,15 @@
     <string name="pair_or_connect">Pair/Connect</string>
     <string name="pair_again">Pair again</string>
 
+    <string name="edit_devices">MAC addresses</string>
+    <string name="devices_title">Your devices</string>
+    <string name="devices_instructions">Enter the MAC addresses so the app controls the right devices. You can usually find them in each device’s network settings. If a device doesn’t support Wake-on-LAN, leave its field blank.</string>
+    <string name="fire_tv_mac">Fire TV MAC address</string>
+    <string name="tv_mac">TV MAC address</string>
+    <string name="mac_optional">Leave blank to use the first one found</string>
+    <string name="mac_invalid">Use the form 12:34:56:78:9A:BC</string>
+    <string name="save">Save</string>
+
     <string name="pairing_title">Pair with your Fire TV</string>
     <string name="pairing_instructions">Enter the 4-digit PIN shown on your TV.</string>
     <string name="pin">PIN</string>
@@ -18,10 +27,11 @@
     <string name="try_again">Try again</string>
 
     <string name="problem_no_permission">Allow local network access so the app can reach your TV. If you aren’t asked again, turn it on in the app’s settings.</string>
-    <string name="problem_no_tv_found">No Fire TV found. Check that it’s on and on the same WiFi as this phone.</string>
+    <string name="problem_not_amazon">The Fire TV MAC address doesn’t belong to an Amazon device. Check it, or leave it blank.</string>
+    <string name="problem_no_tv_found">No Fire TV found. Check that it’s on, on this WiFi and has the right MAC address. If it doesn’t support Wake-on-LAN, leave its MAC address blank.</string>
     <string name="problem_unreachable">Couldn’t reach your Fire TV. Check that it’s on, then try again.</string>
     <string name="problem_rejected">Your Fire TV refused the request. Try again.</string>
-    <string name="problem_no_volume_device">No volume device found on this network. Check that your TV is on and on the same WiFi as this phone.</string>
+    <string name="problem_no_volume_device">No volume device found. Check that your TV is on, on this WiFi and has the right MAC address. If it doesn’t support Wake-on-LAN, leave its MAC address blank.</string>
     <string name="problem_volume">Couldn’t change the volume. Check that your TV is on and on the same WiFi as this phone.</string>
     <string name="problem_other">Something went wrong. Check your WiFi, then try again.</string>
 

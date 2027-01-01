@@ -10,6 +10,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import remote.MacAddress
+import remote.ssdp.SsdpSearch
+import remote.ssdp.SsdpService
 
 class RendererDiscoveryTest {
     private val tv = FakeRenderer(volume = 7)
@@ -22,7 +25,7 @@ class RendererDiscoveryTest {
     }
 
     /** Searches while [responses] are sent in answer to the first search packet. */
-    private fun find(vararg responses: String, timeoutMs: Int = 2_000): Pair<Renderer?, String> {
+    private fun find(vararg responses: String, mac: MacAddress? = null, timeoutMs: Int = 2_000): Pair<Renderer?, String> {
         var search = ""
         val answering = thread {
             val packet = DatagramPacket(ByteArray(4096), 4096)
@@ -33,7 +36,7 @@ class RendererDiscoveryTest {
                 responder.send(DatagramPacket(bytes, bytes.size, packet.socketAddress))
             }
         }
-        val found = RendererDiscovery.find(responder.localSocketAddress as InetSocketAddress, timeoutMs)
+        val found = RendererDiscovery.find(mac, SsdpSearch(timeoutMs, responder.localSocketAddress as InetSocketAddress))
         answering.join()
         return found to search
     }
@@ -62,6 +65,16 @@ class RendererDiscoveryTest {
             )
             assertEquals(7, renderer!!.volume())
         }
+    }
+
+    @Test
+    fun `finds the renderer with the wanted MAC address, and not another`() {
+        val dial = "HTTP/1.1 200 OK\r\nST: ${SsdpService.DIAL}\r\nWAKEUP: MAC=60:6d:c7:00:00:01;Timeout=60\r\n\r\n"
+        val right = MacAddress.parse("60:6D:C7:00:00:01")
+        val wrong = MacAddress.parse("60:6D:C7:00:00:02")
+
+        assertEquals(7, find(response(tv.location), dial, mac = right).first!!.volume())
+        assertNull(find(response(tv.location), dial, mac = wrong, timeoutMs = 200).first)
     }
 
     @Test

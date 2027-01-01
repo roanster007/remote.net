@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,10 +21,11 @@ import net.remote.app.R
 import net.remote.app.connection.Problem
 
 @Composable
-fun DisconnectedScreen(problem: Problem?, onConnect: () -> Unit) = CenteredColumn {
+fun DisconnectedScreen(problem: Problem?, onConnect: () -> Unit, onEditDevices: () -> Unit) = CenteredColumn {
     Text(stringResource(R.string.not_connected), style = MaterialTheme.typography.headlineSmall)
     if (problem != null) Text(stringResource(problem.message), textAlign = TextAlign.Center)
     Button(onClick = onConnect) { Text(stringResource(R.string.pair_or_connect)) }
+    TextButton(onClick = onEditDevices) { Text(stringResource(R.string.edit_devices)) }
 }
 
 /** Centres its content, and scrolls when the keyboard or a small screen leaves too little room. */
@@ -38,6 +40,7 @@ internal fun CenteredColumn(content: @Composable ColumnScope.() -> Unit) = Colum
 internal val Problem.message: Int
     get() = when (this) {
         Problem.NO_PERMISSION -> R.string.problem_no_permission
+        Problem.NOT_AMAZON -> R.string.problem_not_amazon
         Problem.NO_TV_FOUND -> R.string.problem_no_tv_found
         Problem.UNREACHABLE -> R.string.problem_unreachable
         Problem.REJECTED -> R.string.problem_rejected

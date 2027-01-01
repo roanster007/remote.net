@@ -20,6 +20,9 @@ class TokenManagerTest {
         override fun save(token: String) {
             this.token = token
         }
+        override fun clear() {
+            token = null
+        }
     }
 
     private val tv = FakeTv()
@@ -86,6 +89,7 @@ class TokenManagerTest {
     fun `failure to save is reported, not hidden`() {
         val diskFull = IOException("disk full")
         val broken = object : TokenStore {
+            override fun clear() = Unit
             override fun get(): String? = null
             override fun save(token: String) = throw diskFull
         }

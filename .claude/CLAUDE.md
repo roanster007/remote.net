@@ -1,6 +1,6 @@
 # remote.net
 Creates an android application interface for operating WiFi connected TV with a second 
-Stack: Kotlin 2.5 (discovery is Java), Gradle 9.9 with AGP 9.5, Jetpack Compose, JUnit 4, Android lint
+Stack: Kotlin 2.5, Gradle 9.9 with AGP 9.5, Jetpack Compose, JUnit 4, Android lint
 
 ## Rules
 - Ask before adding a dependency. Say why the stdlib won't do.
@@ -28,6 +28,6 @@ Stack: Kotlin 2.5 (discovery is Java), Gradle 9.9 with AGP 9.5, Jetpack Compose,
 Run from the repository root.
 - Build, lint and test: `./gradlew assembleDebug lint test`
 - Fire TV module tests only: `./gradlew :firetv:test`
-- Remote module tests only (volume): `./gradlew :remote:test`
-- Find Fire TVs: `java firetv/src/main/java/firetv/FireTvDiscovery.java [--timeout MS] [--verbose]`
+- Remote module tests only (SSDP search, volume): `./gradlew :remote:test`
+- Find Fire TVs: `./gradlew -q :firetv:discover [--args="--timeout MS --verbose"]`
 - Never run `./gradlew installDebug` without checking `adb devices`: the Fire TV may be connected.

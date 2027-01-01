@@ -9,6 +9,16 @@ sealed interface ConnectionState {
 
     data object Connecting : ConnectionState
 
+    /**
+     * Asking for the MAC addresses, starting from the [saved] ones. Cancelling leads to [returnTo], or is not
+     * possible if that is null, because the user has never been asked. [problem] is why saving failed, or null.
+     */
+    data class EnterDevices(
+        val saved: Devices = Devices(),
+        val returnTo: ConnectionState? = null,
+        val problem: Problem? = null,
+    ) : ConnectionState
+
     /** The TV is showing a PIN. [verifying] is true while the entered PIN is being checked. */
     data class EnterPin(val verifying: Boolean = false) : ConnectionState
 
@@ -31,4 +41,4 @@ sealed interface ConnectionState {
     ) : ConnectionState
 }
 
-enum class Problem { NO_PERMISSION, NO_TV_FOUND, UNREACHABLE, REJECTED, NO_VOLUME_DEVICE, VOLUME, OTHER }
+enum class Problem { NO_PERMISSION, NOT_AMAZON, NO_TV_FOUND, UNREACHABLE, REJECTED, NO_VOLUME_DEVICE, VOLUME, OTHER }

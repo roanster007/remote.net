@@ -3,6 +3,8 @@
 ## 1. Objective
 Implement a local network discovery function that broadcasts an SSDP (Simple Service Discovery Protocol) `M-SEARCH` multicast packet, parses the HTTP-like UDP responses, filters out non-Fire TV UPnP devices (such as Smart TVs or routers), and returns the Fire TV's routable LAN IPv4 address.
 
+The search itself is shared with the TV and lives in `remote/` (`SsdpSearch.kt`). `FireTvDiscovery.kt` applies the rules below.
+
 ## 2. Network Protocol & Packet Format
 - **Transport:** UDP IPv4
 - **Multicast Address:** `239.255.255.250`
@@ -19,12 +21,16 @@ ST: urn:dial-multiscreen-org:service:dial:1\r\n
 ```
 
 ## 3. Filtering & Identification Rules
+**If the user entered the Fire TV's MAC address,** only the device whose `WAKEUP` header contains it is used, and the
+signatures below are not checked. The address itself is checked when it is entered: its prefix must be in
+`src/main/resources/firetv/amazon-ouis.txt`. The rest of this section is for when there is no MAC address.
+
 Multiple devices on the LAN (e.g., Sony/Samsung/LG TVs, Chromecast, routers) will respond to the `dial:1` search target. Apply the following rules to isolate the Amazon Fire TV:
 
 1. **Identify Fire TV Signatures (Match Any):**
    - **`SERVER` header** contains `Cling/` (Amazon Fire OS runs its DIAL/Whisperplay server on the `Cling/2.0` UPnP stack, e.g., `SERVER: Linux/3.10.54 UPnP/1.0 Cling/2.0`).
    - **`LOCATION` header** uses port `:60000` with path `/upnp/dev/` (e.g., `http://192.168.1<uuid>/desc`).
-   - **`WAKEUP` header** (if present) contains a `MAC=` address matching an Amazon IEEE OUI prefix (`74:d6:37`, `fc:65:de`, `f0:27:2d`, `84:d6:d0`, `44:65:0d`, `68:37:e9`, `a0:02:dc`, `0c:47:c9`, `34:d2:70`, `50:dc:e7`, `68:54:fd`, `74:c2:46`, `88:71:e5`, `ac:63:be`, `b4:7c:9c`, `f0:81:73`).
+   - **`WAKEUP` header** (if present) contains a `MAC=` address whose prefix is in `amazon-ouis.txt`.
 
 2. **Handle Dual-Interface Duplicate Responses (CRITICAL EDGE CASE):**
    - Fire TV devices broadcast simultaneously on their primary home Wi-Fi interface (`wlan0`, e.g., `192.168.1.40`) **and** their internal Wi-Fi Direct peer-to-peer interface (`p2p0`, hardcoded to `192.168.49.1`).

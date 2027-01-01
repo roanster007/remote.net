@@ -1,12 +1,15 @@
-package remote.volume
+package remote
 
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URI
 
 private const val CONNECT_TIMEOUT_MS = 2_000
 private const val READ_TIMEOUT_MS = 3_000
+private const val MAX_REPLY_BYTES = 64 * 1024
 
 /** Sends a GET, or a POST if there is a [body], and returns the reply. Any status but 200 is an error. */
 internal fun http(uri: URI, headers: Map<String, String> = emptyMap(), body: String? = null): String {
@@ -28,8 +31,20 @@ internal fun http(uri: URI, headers: Map<String, String> = emptyMap(), body: Str
         }
         val status = connection.responseCode
         if (status != 200) throw IOException("HTTP $status from ${uri.authority}")
-        return connection.inputStream.use { it.readBytes().decodeToString() }
+        return connection.inputStream.use { readLimited(it).decodeToString() }
     } finally {
         connection.disconnect()
     }
+}
+
+/** Stops reading at about [MAX_REPLY_BYTES], as any device on the network can answer a search. */
+private fun readLimited(input: InputStream): ByteArray {
+    val reply = ByteArrayOutputStream()
+    val buffer = ByteArray(4096)
+    while (reply.size() < MAX_REPLY_BYTES) {
+        val count = input.read(buffer)
+        if (count == -1) break
+        reply.write(buffer, 0, count)
+    }
+    return reply.toByteArray()
 }

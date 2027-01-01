@@ -21,7 +21,7 @@ Gradle needs no install; `./gradlew` downloads the right version.
 | Module | Contents | Depends on |
 |---|---|---|
 | `app/` | Android app: screens and wiring | `remote`, `firetv` |
-| `remote/` | Brand-neutral remote logic, and volume over UPnP | nothing |
+| `remote/` | Brand-neutral remote logic, SSDP search, and volume over UPnP | nothing |
 | `firetv/` | Fire TV API, pairing and discovery | `remote` |
 
 `remote/` and `firetv/` are plain JVM modules, so they can be run and tested without a phone.
@@ -49,19 +49,20 @@ adb -s PHONE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 Run from the repository root, on the same network as the Fire TV:
 
 ```sh
-java firetv/src/main/java/firetv/FireTvDiscovery.java
+./gradlew -q :firetv:discover
 ```
 
-It prints one line per Fire TV: IP address, a tab, then the name. Options:
+It prints one line per Fire TV: IP address, a tab, then the name. To pass options, add for example
+`--args="--verbose --timeout 5000"`:
 
 - `--timeout MS`: how long to listen for answers (default 3000).
-- `--verbose`: print every response, and why it was matched or ignored, to stderr.
+- `--verbose`: print every response, and whether it was matched or ignored, to stderr.
 
-Exit codes: `0` found, `1` none found, `2` bad usage or network error.
+It fails if no Fire TV is found.
 
 ## Remote module tests
 
-`./gradlew :remote:test` covers finding the TV and changing its volume. The tests use fakes on loopback and
+`./gradlew :remote:test` covers the SSDP search, finding the TV and changing its volume. The tests use fakes on loopback and
 need no TV.
 
 ## Fire TV module tests
