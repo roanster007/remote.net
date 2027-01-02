@@ -36,8 +36,10 @@ Buttons on the remote vibrate when pressed, so you can keep your eyes on the TV.
 
 - An Android phone with Android 8.0 or later, with
   [USB debugging](https://developer.android.com/studio/debug/dev-options) turned on.
-- A Fire TV on the same WiFi network as the phone.
-- For volume and mute: a TV on the same network that supports UPnP (often listed as DLNA).
+- A Fire TV.
+- For volume and mute: a TV that supports UPnP (often listed as DLNA).
+- **All of these devices on the same home network.** The phone must use its WiFi, not mobile data. A guest network often
+  does not work, because many routers keep the devices on it apart.
 - A computer with JDK 17 or later and the Android SDK. See [docs/setup.md](docs/setup.md) to install the SDK.
 
 ### Build and install
