@@ -6,7 +6,6 @@ import firetv.FireTvInvalidTokenException
 import firetv.FireTvRejectedException
 import firetv.FireTvUnreachableException
 import firetv.FireTvWrongPinException
-import firetv.api.FireTvApp
 import firetv.press
 import firetv.token.TokenManager
 import firetv.token.TokenStore
@@ -152,8 +151,8 @@ class TvConnection(
 
     fun press(button: RemoteButton) = send { it.press(button) }
 
-    /** Opens [app] on the TV. The remote stays on screen. */
-    fun launchApp(app: FireTvApp) = send { it.apps.launch(app) }
+    /** Opens the app with this package name on the TV. The remote stays on screen. */
+    fun launchApp(packageName: String) = send { it.apps.launch(packageName) }
 
     /**
      * Sends the [command] of a button or app tile to the TV. These presses are sent one at a time, in order. If the TV no longer accepts the

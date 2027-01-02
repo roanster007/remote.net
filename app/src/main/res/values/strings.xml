@@ -57,13 +57,4 @@
     <string name="submit">Submit</string>
     <string name="sending">Sending…</string>
     <string name="back_to_remote">Back to remote</string>
-
-    <string name="app_netflix" translatable="false">Netflix</string>
-    <string name="app_hotstar" translatable="false">Hotstar</string>
-    <string name="app_zee5" translatable="false">ZEE5</string>
-    <string name="app_airtel_xstream_play" translatable="false">Airtel Xstream Play</string>
-    <string name="app_sun_nxt" translatable="false">Sun NXT</string>
-    <string name="app_youtube" translatable="false">YouTube</string>
-    <string name="app_spotify" translatable="false">Spotify</string>
-    <string name="app_prime_video" translatable="false">Prime Video</string>
 </resources>

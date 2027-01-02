@@ -2,7 +2,6 @@ package net.remote.app.connection
 
 import firetv.FireTvClient
 import firetv.FireTvUnreachableException
-import firetv.api.FireTvApp
 import firetv.api.RemoteAction
 import firetv.token.TokenStore
 import firetv.transport.HttpRequest
@@ -371,7 +370,7 @@ class TvConnectionTest {
     @Test
     fun `tapping an app launches it and stays on the remote`() {
         val connection = connected()
-        connection.launchApp(FireTvApp.NETFLIX)
+        connection.launchApp("com.netflix.ninja")
 
         assertEquals(listOf("com.netflix.ninja"), tv.calls)
         assertEquals("OLD", tv.lastToken)
@@ -382,7 +381,7 @@ class TvConnectionTest {
     fun `an app that fails to launch is not launched again and stays on the remote`() {
         val connection = connected()
         tv.pressResults += timeout
-        connection.launchApp(FireTvApp.NETFLIX)
+        connection.launchApp("com.netflix.ninja")
 
         assertEquals(listOf("com.netflix.ninja"), tv.calls)
         assertEquals(Problem.OTHER, problemIn(connection))

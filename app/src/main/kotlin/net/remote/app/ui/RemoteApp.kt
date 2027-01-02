@@ -8,7 +8,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import firetv.api.FireTvApp
 import net.remote.app.connection.ConnectionState
 import net.remote.app.connection.Devices
 import remote.RemoteButton
@@ -26,7 +25,8 @@ class ConnectionActions(
     /** Raises the volume by this many steps, or lowers it if negative. */
     val changeVolume: (Int) -> Unit,
     val toggleMute: () -> Unit,
-    val launchApp: (FireTvApp) -> Unit,
+    /** Opens the app with this package name on the TV. */
+    val launchApp: (String) -> Unit,
     val openKeyboard: () -> Unit,
     val sendText: (String) -> Unit,
     /** Goes to the previous screen, or leaves the app if there is none. */

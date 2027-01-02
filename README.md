@@ -24,7 +24,7 @@ Replace the remotes on the sofa with one app that:
 | Pairing | Asks once for the PIN shown on the TV, then remembers it |
 | Navigation | Arrows, OK, Back, Home, Menu and Sleep |
 | Playback | Play/pause, rewind and fast forward |
-| App tiles | Opens Netflix, Hotstar, ZEE5, Airtel Xstream Play, Sun NXT, YouTube, Spotify or Prime Video |
+| App tiles | Opens Netflix, Hotstar, ZEE5, Airtel Xstream Play, Sun NXT, YouTube, Spotify or Prime Video. [You can add more](#adding-an-app-tile) |
 | Typing | Sends text from the phone's keyboard to the TV |
 | Sound | Volume up, volume down and mute, on the TV itself |
 
@@ -80,6 +80,28 @@ TV does not, because the TV needs no pairing.
 
 If the TV stops accepting the pairing, the app shows a new PIN. You can also choose **Pair again** at the
 bottom of the remote.
+
+## Adding an app tile
+
+The tiles come from one file, [app_tiles.xml](app/src/main/res/xml/app_tiles.xml), and appear in its order. To add one:
+
+1. Put the logo in `app/src/main/res/drawable-nodpi/`.
+   - **Name:** lowercase letters, digits and underscores only, starting with a letter, such as `prime_video.webp`. Do not
+     use the same name twice, even with a different extension.
+   - **Image:** PNG or WebP, with a transparent background. The tile is dark, so a dark logo is hard to see.
+2. Add a line to `app_tiles.xml`. `logo` is the file name without its extension:
+
+   ```xml
+   <app name="Prime Video" package="com.amazon.avod" logo="@drawable/prime_video" />
+   ```
+
+   `name` is read aloud by screen readers. `package` is the app's package name **on Fire TV**, which can differ from the
+   one on phones. With `adb` connected to the Fire TV, this lists those installed:
+   `adb -s FIRE_TV_IP:5555 shell pm list packages -3`.
+3. Run `./gradlew assembleDebug lint test`, then install the app again. A missing logo fails the build, and other
+   mistakes in the file fail a test.
+
+To remove a tile, delete its line and its logo. To reorder them, move the lines.
 
 ## Architecture
 

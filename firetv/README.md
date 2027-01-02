@@ -12,7 +12,7 @@ val token = tv.pairing.verifyPin(pinTypedByTheUser)   // store this and keep it 
 
 val paired = tv.withToken(token)                      // or FireTvClient(ip, token) next time
 paired.remote.press(RemoteAction.HOME)
-paired.apps.launch(FireTvApp.NETFLIX)                  // or any package name
+paired.apps.launch("com.netflix.ninja")                // the package name of any app
 ```
 
 | Package | Contents |

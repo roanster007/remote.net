@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app tiles on the remote, in this order. To add one, see "Adding an app tile" in README.md. -->
+<tiles>
+    <app name="Netflix" package="com.netflix.ninja" logo="@drawable/netflix" />
+    <app name="Hotstar" package="in.startv.hotstar" logo="@drawable/hotstar" />
+    <app name="ZEE5" package="com.zee5.amazon" logo="@drawable/zee5" />
+    <app name="Airtel Xstream Play" package="tv.airtel.xstream.tvapp" logo="@drawable/airtel" />
+    <app name="Sun NXT" package="com.suntv.sunnxt" logo="@drawable/sunnxt" />
+    <app name="YouTube" package="com.amazon.firetv.youtube" logo="@drawable/youtube" />
+    <app name="Spotify" package="com.spotify.tv.android" logo="@drawable/spotify" />
+    <app name="Prime Video" package="com.amazon.avod" logo="@drawable/prime_video" />
+</tiles>

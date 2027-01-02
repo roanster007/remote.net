@@ -17,20 +17,6 @@ class AppsApiTest {
     }
 
     @Test
-    fun `the known apps are those in the spec, in its order, and launch by package name`() {
-        val documented = listOf(
-            "com.netflix.ninja", "in.startv.hotstar", "com.zee5.amazon", "tv.airtel.xstream.tvapp",
-            "com.suntv.sunnxt", "com.amazon.firetv.youtube", "com.spotify.tv.android", "com.amazon.avod",
-        )
-        assertEquals(documented.size, FireTvApp.entries.size)
-        for ((app, packageName) in FireTvApp.entries.zip(documented)) {
-            val tv = FakeTv()
-            tv.paired.apps.launch(app)
-            tv.assertCommand("/v1/FireTV/app/$packageName", json = null)
-        }
-    }
-
-    @Test
     fun `launch reports a rejection`() {
         tv.replies(404, "")
         assertThrows(FireTvRejectedException::class.java) { tv.paired.apps.launch("com.not.installed") }

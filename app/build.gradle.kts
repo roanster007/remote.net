@@ -38,3 +38,8 @@ dependencies {
 
     testImplementation(libs.junit)
 }
+
+// AppTileConfigTest reads this file directly, so Gradle must be told to run it again when the file changes.
+tasks.withType<Test>().configureEach {
+    inputs.file("src/main/res/xml/app_tiles.xml")
+}

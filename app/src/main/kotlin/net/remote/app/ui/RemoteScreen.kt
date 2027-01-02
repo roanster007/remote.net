@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import firetv.api.FireTvApp
 import net.remote.app.R
 import net.remote.app.connection.Problem
 import remote.RemoteButton
@@ -49,7 +48,7 @@ private val ROWS_WIDTH = 264.dp
 @Composable
 fun RemoteScreen(
     problem: Problem?,
-    onLaunch: (FireTvApp) -> Unit,
+    onLaunch: (String) -> Unit,
     onPress: (RemoteButton) -> Unit,
     onChangeVolume: (Int) -> Unit,
     onToggleMute: () -> Unit,
