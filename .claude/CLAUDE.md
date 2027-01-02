@@ -19,6 +19,7 @@ Stack: Kotlin 2.5, Gradle 9.9 with AGP 9.5, Jetpack Compose, JUnit 4, Android li
 - Scale to the change: a one-line fix gets a few lines, not every section.
 - Skip this if no code changed.
 - Don't commit any changes after completion of task.
+- Any UI changes require updating corresponding screenshots in README.md
 
 ## Keep current
 - When build, test, or lint commands are added or changed, update the Commands section here.

@@ -15,6 +15,8 @@ Replace the remotes on the sofa with one app that:
 
 ## Functionality
 
+<p align="center"><img src="assets/remote-screen.png" alt="The remote: app tiles, sleep, volume, keyboard and mute buttons, a direction pad, and navigation and playback buttons" width="280"></p>
+
 | Feature | What it does |
 |---|---|
 | Choosing devices | Asks for the MAC addresses of the Fire TV and the TV, so that it controls the right ones |
@@ -117,8 +119,11 @@ separately.
 
 - **SSDP** finds devices by sending a multicast message that they answer with their address.
 - **The MAC address decides which device is used.** The app collects the answers and keeps the device whose MAC
-  address you entered. If none matches, it reports that no device was found and does not use another one. If you
-  left the field empty, it uses the first device that answers.
+  address you entered. If none matches, it reports that no device was found and does not use another one.
+- **Without a MAC address, the app uses the IP address of the first match:**
+  - **Fire TV:** the first DIAL device that looks like an Amazon one, preferring one whose description names Amazon as
+    the manufacturer.
+  - **TV:** the first UPnP renderer that answers and has volume control.
 - **The MAC address comes from the device's answer to the DIAL search,** because Android does not let apps look it up.
   The TV's renderer does not send one, so the app also searches for DIAL and matches the two answers by IP address.
 - **A command that the device may have received is never sent again.** Losing a press is better than doubling it.
@@ -147,10 +152,18 @@ The app was developed with these devices. Others may behave differently.
 ## Limitations
 
 - It works with one Fire TV at a time. Support for multiple Renderer + Fire TV combinations can be made possible, but due to no use case, it is made out of scope for this version.
-- Without a MAC address for the TV, sound control uses the first UPnP renderer that answers. With several on the
-  network, such as a speaker, that may be the wrong one.
+- Both devices must come with the right protocols built in, because the app cannot add them. The Fire TV must support
+  DIAL, or the app cannot find it. The TV must be a UPnP `MediaRenderer` with volume control, or the volume and mute
+  buttons do not work. To choose the TV by MAC address, it must support DIAL too.
+- Without a MAC address, the app uses the first matching device, which may be the wrong one if there are several. For
+  example, it could pick a second Fire TV, or a speaker instead of the TV. Enter the MAC address to avoid this.
 - A device can only be chosen by MAC address if it sends that address in its DIAL answer, which devices do when
   Wake-on-LAN is turned on. For any other device, leave the field empty, or the app will not find it.
+- The app only accepts a Fire TV MAC address that is registered to Amazon. It may refuse a Fire TV whose network
+  hardware is registered to another manufacturer, such as a TV with Fire TV built in, or one newer than the app's
+  list. If that happens, add the first half of its MAC address, in the form `AA:BB:CC`, on its own line in
+  [amazon-ouis.txt](firetv/src/main/resources/firetv/amazon-ouis.txt), then build and install the app again. Or leave
+  the field empty, which works if the app can recognize the Fire TV in another way.
 - The mute button does not show whether the TV is muted.
 - The Fire TV's certificate cannot be verified, so someone on your network could pose as it. Use the app only on
   a network you trust.
