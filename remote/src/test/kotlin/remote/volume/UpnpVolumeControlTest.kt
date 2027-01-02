@@ -10,7 +10,8 @@ import remote.MacAddress
 class UpnpVolumeControlTest {
     private val tv = FakeRenderer(volume = 7)
     private var searches = 0
-    private val control = UpnpVolumeControl { searches++; tv.renderer }
+    private var time = 0L
+    private val control = UpnpVolumeControl(now = { time }) { searches++; tv.renderer }
 
     @After
     fun stop() = tv.close()
@@ -21,6 +22,7 @@ class UpnpVolumeControlTest {
         assertEquals(8, tv.volume)
         // Changed with the TV's own remote.
         tv.volume = 20
+        time += 2_000
         control.change(-1)
 
         assertEquals(19, tv.volume)
@@ -33,9 +35,54 @@ class UpnpVolumeControlTest {
         tv.volume = 100
         control.change(1)
         tv.volume = 0
+        time += 2_000
         control.change(-1)
 
         assertEquals(listOf("GetVolume", "GetVolume"), tv.actions)
+    }
+
+    @Test
+    fun `quick presses ask for the volume only once, each keeping it for two more seconds`() {
+        repeat(3) {
+            control.change(1)
+            time += 1_999
+        }
+        assertEquals(10, tv.volume)
+        assertEquals(listOf("GetVolume", "SetVolume", "SetVolume", "SetVolume"), tv.actions)
+    }
+
+    @Test
+    fun `the volume is asked for again if the clock was set back`() {
+        control.change(1)
+        time -= 60_000
+        control.change(1)
+        assertEquals(2, tv.actions.count { it == "GetVolume" })
+    }
+
+    @Test
+    fun `the volume is asked for again after a failure`() {
+        control.change(1)
+        tv.failSet = true
+        assertThrows(IOException::class.java) { control.change(1) }
+        tv.failSet = false
+        tv.volume = 50
+        control.change(1)
+        assertEquals(51, tv.volume)
+    }
+
+    @Test
+    fun `all commands share one connection, and a failed one closes it`() {
+        control.change(1)
+        control.toggleMute()
+        time += 2_000
+        control.change(1)
+        assertEquals(1, tv.connections.size)
+
+        tv.status = 500
+        assertThrows(IOException::class.java) { control.change(1) }
+        tv.status = 200
+        control.change(1)
+        assertEquals(2, tv.connections.size)
     }
 
     @Test

@@ -8,6 +8,9 @@ import java.net.URI
 /** A TV on loopback that answers like the Sony TV this was built for, including its relative control URL. */
 internal class FakeRenderer(var volume: Int = 7, controlService: String = "RenderingControl") : AutoCloseable {
     val actions = mutableListOf<String>()
+
+    /** The app's port of each connection that was used for commands. */
+    val connections = mutableSetOf<Int>()
     var muted = false
     var status = 200
     var failSet = false
@@ -40,6 +43,7 @@ internal class FakeRenderer(var volume: Int = 7, controlService: String = "Rende
     private fun reply(path: String, answer: (Pair<String, String>) -> String) {
         server.createContext(path) { exchange ->
             val body = exchange.requestBody.readBytes().decodeToString()
+            if (path != "/dmr.xml") connections += exchange.remoteAddress.port
             val reply = answer(exchange.requestHeaders.getFirst("SOAPACTION").orEmpty() to body).toByteArray()
             val setting = "#Set" in exchange.requestHeaders.getFirst("SOAPACTION").orEmpty()
             exchange.sendResponseHeaders(if (failSet && setting) 500 else status, reply.size.toLong())

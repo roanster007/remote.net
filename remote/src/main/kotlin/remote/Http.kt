@@ -11,7 +11,12 @@ private const val CONNECT_TIMEOUT_MS = 2_000
 private const val READ_TIMEOUT_MS = 3_000
 private const val MAX_REPLY_BYTES = 64 * 1024
 
-/** Sends a GET, or a POST if there is a [body], and returns the reply. Any status but 200 is an error. */
+/**
+ * Sends a GET, or a POST if there is a [body], and returns the reply. Any status but 200 is an error.
+ *
+ * After a success the connection stays open, and the platform uses it for the next request to the same address. Small
+ * devices such as TVs cope badly with many new connections.
+ */
 internal fun http(uri: URI, headers: Map<String, String> = emptyMap(), body: String? = null): String {
     // The address comes from the network, and UPnP only uses plain HTTP.
     if (uri.scheme != "http") throw IOException("Not an HTTP address: $uri")
@@ -32,8 +37,9 @@ internal fun http(uri: URI, headers: Map<String, String> = emptyMap(), body: Str
         val status = connection.responseCode
         if (status != 200) throw IOException("HTTP $status from ${uri.authority}")
         return connection.inputStream.use { readLimited(it).decodeToString() }
-    } finally {
+    } catch (e: IOException) {
         connection.disconnect()
+        throw e
     }
 }
 

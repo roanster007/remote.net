@@ -111,8 +111,10 @@ flowchart LR
         app["app/<br>screens and connection logic"]
         firetv["firetv/<br>Fire TV client"]
         remote["remote/<br>buttons, volume and mute"]
-        app --> firetv
-        app --> remote
+        queue["volume queue, in app/<br>adds up quick presses"]
+        app -- "other buttons" --> firetv
+        app -- "volume and mute" --> queue
+        queue --> remote
         firetv --> remote
     end
     firetv -- "SSDP, HTTP, HTTPS" --> stick["Fire TV"]
@@ -148,6 +150,9 @@ separately.
   - **TV:** the first UPnP renderer that answers and has volume control.
 - **The MAC address comes from the device's answer to the DIAL search,** because Android does not let apps look it up.
   The TV's renderer does not send one, so the app also searches for DIAL and matches the two answers by IP address.
+- **Quick volume presses are combined.** The first is sent at once. Those made in the next 250 ms, or while the TV is
+  still busy, are added up and sent as one change, because many quick requests can overload a TV. The app also remembers
+  the volume for 2 seconds after each change instead of asking for it again, and keeps the connection open.
 - **A command that the device may have received is never sent again.** Losing a press is better than doubling it.
 - **The Fire TV API is unofficial.** Amazon does not publish it, and an update could change it.
 

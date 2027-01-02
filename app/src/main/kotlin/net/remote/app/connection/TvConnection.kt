@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +40,8 @@ class TvConnection(
     private val devices: DeviceStore,
     private val volume: VolumeControl,
     private val findTv: (MacAddress?) -> FireTvClient?,
+    /** Passes the time between two volume changes. */
+    private val volumePause: suspend () -> Unit = { delay(VOLUME_PAUSE_MS) },
 ) {
     private val mutableState = MutableStateFlow<ConnectionState>(ConnectionState.Connecting)
     val state: StateFlow<ConnectionState> = mutableState.asStateFlow()
@@ -55,6 +58,15 @@ class TvConnection(
     // Apart from the other presses: volume goes to another device, and searching for it must not hold those up.
     private val volumePresses = SupervisorJob(scope.coroutineContext[Job])
     private val volumeOrder = Mutex()
+
+    /** The volume change that is waiting to be sent, which further presses can still join. Null if there is none. */
+    private var openBatch: VolumeBatch? = null
+
+    /** Runs for a short time after each volume change. The next one waits for it. */
+    private var volumeGap: Job? = null
+
+    /** Volume presses that are sent as one change. */
+    private class VolumeBatch(var steps: Int)
 
     /** Asks for the devices if that was never done. Returns whether the app can connect without asking. */
     suspend fun askForDevicesIfNeeded(): Boolean {
@@ -186,22 +198,53 @@ class TvConnection(
         }
     }
 
-    /** Raises the volume by [steps], or lowers it if negative. Like other presses, a failed one is not repeated. */
-    fun changeVolume(steps: Int) = sendVolume { it.change(steps) }
+    /**
+     * Raises the volume by [steps], or lowers it if negative. Like other presses, a failed one is not repeated.
+     *
+     * The first press is sent at once. Those that follow closely, or while the TV is still busy, are added up and sent
+     * as a single change, because many quick requests overload some TVs.
+     */
+    fun changeVolume(steps: Int) {
+        if (state.value !is ConnectionState.Connected) return
+        val batch = openBatch
+        if (batch != null) {
+            batch.steps += steps
+        } else {
+            startVolumeBatch(steps)
+        }
+    }
 
-    fun toggleMute() = sendVolume { it.toggleMute() }
+    private fun startVolumeBatch(steps: Int) {
+        val batch = VolumeBatch(steps)
+        openBatch = batch
+        sendVolume {
+            volumeGap?.join()
+            // Close it before sending, so that later presses start a new one. A mute may have closed it already.
+            if (openBatch === batch) openBatch = null
+            if (batch.steps != 0) {
+                withContext(io) { volume.change(batch.steps) }
+                volumeGap = scope.launch { volumePause() }
+            }
+        }
+    }
+
+    fun toggleMute() {
+        if (state.value !is ConnectionState.Connected) return
+        // Volume presses after this one must not be added to those before it.
+        openBatch = null
+        sendVolume { withContext(io) { volume.toggleMute() } }
+    }
 
     /** Runs volume and mute presses one at a time, in order. */
-    private fun sendVolume(command: (VolumeControl) -> Unit) {
-        if (state.value !is ConnectionState.Connected) return
+    private fun sendVolume(command: suspend () -> Unit) {
         scope.launch(volumePresses) {
             volumeOrder.withLock {
                 try {
-                    withContext(io) { command(volume) }
+                    command()
                     showPressResult(problem = null)
                 } catch (e: IOException) {
                     // Drop the presses still waiting: each could search for seconds and fail as well.
-                    volumePresses.cancelChildren()
+                    dropWaitingVolume()
                     showPressResult(if (e is NoVolumeDeviceException) Problem.NO_VOLUME_DEVICE else Problem.VOLUME)
                 }
             }
@@ -210,7 +253,12 @@ class TvConnection(
 
     private fun dropWaitingPresses() {
         presses.cancelChildren()
+        dropWaitingVolume()
+    }
+
+    private fun dropWaitingVolume() {
         volumePresses.cancelChildren()
+        openBatch = null
     }
 
     /** Only on the remote itself: a late result must not close the keyboard. */
@@ -296,5 +344,8 @@ class TvConnection(
 
     private companion object {
         const val FRIENDLY_NAME = "remote.net"
+
+        /** Long enough to combine quick taps, and short enough that the volume seems to follow them. */
+        const val VOLUME_PAUSE_MS = 250L
     }
 }

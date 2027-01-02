@@ -11,6 +11,7 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,11 +101,14 @@ class TvConnectionTest {
         }
     }
 
+    /** Ends the pause after a volume change. Already ended by default, so that other tests do not wait. */
+    private var volumePause = CompletableDeferred(Unit)
+
     private fun connection(
         store: TokenStore = this.store,
         io: CoroutineContext = EmptyCoroutineContext,
         findTv: (MacAddress?) -> FireTvClient? = { FireTvClient("192.168.1.40", null, tv) },
-    ) = TvConnection(CoroutineScope(Dispatchers.Unconfined), io, store, devices, volume, findTv)
+    ) = TvConnection(CoroutineScope(Dispatchers.Unconfined), io, store, devices, volume, findTv, { volumePause.await() })
 
     @Test
     fun `stored token is used after waking the TV, without pairing`() {
@@ -396,6 +400,78 @@ class TvConnectionTest {
         assertEquals(listOf(1, -1), volumeChanges)
         assertTrue(tv.calls.isEmpty())
         assertNull(problemIn(connection))
+    }
+
+    @Test
+    fun `volume presses made while one is being sent become a single change`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        repeat(4) { connection.changeVolume(1) }
+        io.runNext()
+        assertEquals(listOf(1), volumeChanges)
+        io.runNext()
+        assertEquals(listOf(1, 3), volumeChanges)
+        assertTrue(io.isIdle)
+
+        // That change is done, so this is a new one.
+        connection.changeVolume(-1)
+        io.runNext()
+        assertEquals(listOf(1, 3, -1), volumeChanges)
+    }
+
+    @Test
+    fun `volume presses soon after a change wait, and become a single change`() {
+        val connection = connected()
+        volumePause = CompletableDeferred()
+        repeat(4) { connection.changeVolume(1) }
+        // The TV answered at once, so only the pause holds back the rest.
+        assertEquals(listOf(1), volumeChanges)
+        volumePause.complete(Unit)
+
+        assertEquals(listOf(1, 3), volumeChanges)
+    }
+
+    @Test
+    fun `volume presses still waiting when the user leaves the remote are dropped, and later ones work`() {
+        val connection = connected()
+        volumePause = CompletableDeferred()
+        repeat(2) { connection.changeVolume(1) }
+        connection.cancel()
+        volumePause.complete(Unit)
+        assertEquals(listOf(1), volumeChanges)
+
+        connection.connect()
+        connection.changeVolume(-1)
+        assertEquals(listOf(1, -1), volumeChanges)
+    }
+
+    @Test
+    fun `waiting volume presses that cancel out are not sent`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        for (steps in listOf(1, 1, -1)) connection.changeVolume(steps)
+        io.runNext()
+
+        assertTrue(io.isIdle)
+        assertEquals(listOf(1), volumeChanges)
+    }
+
+    @Test
+    fun `volume presses on either side of a mute are not combined`() {
+        val io = ManualDispatcher()
+        val connection = connected(io)
+        connection.changeVolume(1)
+        connection.changeVolume(1)
+        connection.toggleMute()
+        connection.changeVolume(1)
+        connection.changeVolume(1)
+        repeat(2) { io.runNext() }
+        assertEquals(listOf(1, 1) to 0, volumeChanges to muteToggles)
+        io.runNext()
+        assertEquals(listOf(1, 1) to 1, volumeChanges to muteToggles)
+        io.runNext()
+        assertEquals(listOf(1, 1, 2), volumeChanges)
+        assertTrue(io.isIdle)
     }
 
     @Test
